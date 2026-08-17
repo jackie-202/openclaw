@@ -1628,6 +1628,34 @@ describe("whatsapp inbound dispatch", () => {
     expect(deliverReply).not.toHaveBeenCalled();
   });
 
+  it("suppresses final group delivery when deliveryPolicy is plugin-only", async () => {
+    const deliverReply = vi.fn(async () => acceptedDeliveryResult());
+    const rememberSentText = vi.fn();
+
+    await dispatchBufferedReply({
+      cfg: {
+        channels: {
+          whatsapp: { groups: { "+1000": { deliveryPolicy: "plugin-only" } } },
+        },
+      } as never,
+      msg: makeMsg({
+        admission: {
+          accountId: "default",
+          conversation: { kind: "group", id: "+1000" },
+        },
+      }),
+      deliverReply,
+      rememberSentText,
+    });
+
+    const deliver = getCapturedDeliver();
+    expect(deliver).toBeTypeOf("function");
+    await deliver?.({ text: "generated reply" }, { kind: "final" });
+
+    expect(deliverReply).not.toHaveBeenCalled();
+    expect(rememberSentText).not.toHaveBeenCalled();
+  });
+
   it("suppresses error payload text", async () => {
     const deliverReply = vi.fn(async () => acceptedDeliveryResult());
     await dispatchBufferedReply({ deliverReply });

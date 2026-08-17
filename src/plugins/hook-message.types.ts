@@ -134,6 +134,12 @@ export type PluginHookInboundClaimEvent = {
   senderId?: string;
   senderName?: string;
   senderUsername?: string;
+  /** Canonical provider name for hardened intake routing. */
+  provider?: string;
+  /** Canonical inbound event kind from the host runtime. */
+  eventKind?: "user_request" | "room_event";
+  /** Canonical event type; currently `message` for inbound message hooks. */
+  eventType?: "message";
   replyToId?: string;
   replyToIdFull?: string;
   replyToBody?: string;

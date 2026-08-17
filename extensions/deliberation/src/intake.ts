@@ -1,0 +1,97 @@
+import type {
+  PluginHookInboundClaimContext,
+  PluginHookInboundClaimEvent,
+  PluginLogger,
+} from "openclaw/plugin-sdk/plugin-entry";
+import type { DeliberationConfig } from "./config.js";
+import { KmRequestError, type KmClient } from "./km-client.js";
+import { admitInboundSource, matchesSource } from "./route-match.js";
+
+type BeforeDispatchContext = {
+  channelId?: string;
+  accountId?: string;
+  conversationId?: string;
+};
+
+const MIME_TYPE_PATTERN = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
+
+function canonicalUtcTimestamp(date: Date): string {
+  const timestamp = date.toISOString();
+  return timestamp.endsWith(".000Z")
+    ? timestamp.replace(".000Z", "Z")
+    : timestamp.replace("Z", "000Z");
+}
+
+function resolveIntakeContent(event: PluginHookInboundClaimEvent): string | undefined {
+  if (event.content.trim().length > 0) {
+    return event.content;
+  }
+  const facts = event.mediaStagingPending
+    ? event.originalMedia
+    : (event.media ?? event.originalMedia);
+  if (!facts?.length) {
+    return undefined;
+  }
+  const mediaType = facts
+    .map((fact) => fact.contentType ?? fact.kind)
+    .find((value): value is string => typeof value === "string" && MIME_TYPE_PATTERN.test(value));
+  return mediaType ? `[media: ${mediaType}]` : "[media attachment]";
+}
+
+export function createInboundClaimHandler(
+  config: DeliberationConfig,
+  client: KmClient,
+  logger: PluginLogger,
+) {
+  // Discord compares authenticated botUserId with author.id before this hook.
+  // No authoritative self fact reaches plugins, so admission must not guess from display metadata.
+  return async (event: PluginHookInboundClaimEvent, ctx: PluginHookInboundClaimContext) => {
+    if (!config.enabled) {
+      logger.debug?.("deliberation intake skipped: reason=disabled");
+      return { handled: false };
+    }
+    const admission = admitInboundSource(config, event, ctx);
+    if (!admission.accepted) {
+      logger.debug?.(`deliberation intake skipped: reason=${admission.reason}`);
+      return { handled: false };
+    }
+    const content = resolveIntakeContent(event);
+    if (!content) {
+      logger.debug?.("deliberation intake skipped: reason=empty-content");
+      return { handled: false };
+    }
+    try {
+      const occurredAt = canonicalUtcTimestamp(new Date(event.timestamp ?? Date.now()));
+      const receivedAt = canonicalUtcTimestamp(new Date());
+      await client.intake({
+        provider: "discord",
+        providerEventId: admission.providerEventId,
+        sourceTarget: admission.sourceTarget,
+        senderId: admission.senderId,
+        occurredAt,
+        receivedAt,
+        content,
+        eventType: "message",
+      });
+      return { handled: true };
+    } catch (error) {
+      // Intake is fail-closed by the independent before_dispatch hook.
+      const errorType = error instanceof Error ? "Error" : "Unknown";
+      const diagnostic =
+        error instanceof KmRequestError
+          ? ` stage=${error.stage}${error.status === undefined ? "" : ` status=${error.status}`} code=${error.code}`
+          : "";
+      logger.warn(
+        `deliberation intake failed: reason=km-request-failed${diagnostic} error=${errorType}`,
+      );
+    }
+    return { handled: false };
+  };
+}
+
+export function createBeforeDispatchHandler(config: DeliberationConfig) {
+  // Config/KM disablement stops v2 work, but source silence remains fail-closed;
+  // otherwise an outage or cutover pause would leak pilot traffic to ordinary dispatch.
+  return (_event: unknown, ctx: BeforeDispatchContext) =>
+    matchesSource(config, ctx) ? { handled: true } : undefined;
+}

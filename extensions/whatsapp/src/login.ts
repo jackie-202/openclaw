@@ -14,6 +14,47 @@ import { resolveWhatsAppSocketTiming } from "./socket-timing.js";
 const QR_LINK_INSTRUCTION = "Open the WhatsApp app, go to Linked Devices, then scan this QR:";
 const CLEAR_TERMINAL = "\x1b[2J\x1b[H";
 
+type LoginResultLike = {
+  outcome?: unknown;
+  message?: unknown;
+  statusCode?: unknown;
+  error?: unknown;
+  restarted?: unknown;
+};
+
+function asLoginResultLike(result: unknown): LoginResultLike | null {
+  return typeof result === "object" && result !== null ? (result as LoginResultLike) : null;
+}
+
+function formatLoginStatusCode(statusCode: unknown): string {
+  if (typeof statusCode === "number" && Number.isFinite(statusCode)) {
+    return String(statusCode);
+  }
+  if (typeof statusCode === "string" && statusCode.trim().length > 0) {
+    return statusCode.trim();
+  }
+  return "unknown";
+}
+
+export function buildLoginError(
+  result: unknown,
+  defaultMessage = "WhatsApp login failed",
+  options: { preserveMessage?: string } = {},
+): Error {
+  try {
+    const shaped = asLoginResultLike(result);
+    const message =
+      options.preserveMessage ??
+      (typeof shaped?.message === "string" && shaped.message.trim().length > 0
+        ? shaped.message
+        : `${defaultMessage}: ${formatLoginStatusCode(shaped?.statusCode)}`);
+    const cause = shaped && "error" in shaped ? shaped.error : undefined;
+    return cause === undefined ? new Error(message) : new Error(message, { cause });
+  } catch (cause) {
+    return new Error(`${defaultMessage}: unknown`, { cause });
+  }
+}
+
 type CredentialPersistenceFailure = { error: unknown };
 
 export async function loginWeb(
@@ -103,7 +144,7 @@ export async function loginWeb(
   });
   logInfo("Waiting for WhatsApp connection...", runtime);
   try {
-    const result = await waitForWhatsAppLoginResult({
+    const result: unknown = await waitForWhatsAppLoginResult({
       sock,
       authDir: account.authDir,
       isLegacyAuthDir: account.isLegacyAuthDir,
@@ -127,10 +168,11 @@ export async function loginWeb(
     if (credentialPersistenceState.failure) {
       throw credentialPersistenceState.failure.error;
     }
-    if (result.outcome === "connected") {
+    const shapedResult = asLoginResultLike(result);
+    if (shapedResult?.outcome === "connected") {
       runtime.log(
         success(
-          result.restarted
+          shapedResult.restarted === true
             ? "✅ Linked after restart; web session ready."
             : restoredFromBackup
               ? "✅ Recovered from creds.json.bak; web session ready."
@@ -140,19 +182,20 @@ export async function loginWeb(
       return;
     }
 
-    if (result.outcome === "logged-out") {
+    if (shapedResult?.outcome === "logged-out") {
       runtime.error(
         danger(
           `WhatsApp reported the session is logged out. Cleared cached web session; please rerun ${formatCliCommand("openclaw channels login")} and scan the QR again.`,
         ),
       );
-      throw new Error("Session logged out; cache cleared. Re-run login.", {
-        cause: result.error,
+      throw buildLoginError(result, "WhatsApp login failed", {
+        preserveMessage: "Session logged out; cache cleared. Re-run login.",
       });
     }
 
-    runtime.error(danger(`WhatsApp Web connection ended before fully opening. ${result.message}`));
-    throw new Error(result.message, { cause: result.error });
+    const error = buildLoginError(result);
+    runtime.error(danger(`WhatsApp Web connection ended before fully opening. ${error.message}`));
+    throw error;
   } finally {
     // Let Baileys flush any final events before closing the socket.
     closeWaSocketSoon(sock);

@@ -79,6 +79,7 @@ type CanonicalInboundMessageHookContext = {
   guildId?: string;
   channelName?: string;
   isGroup: boolean;
+  inboundEventKind?: "user_request" | "room_event";
   groupId?: string;
   topicName?: string;
   location?: PluginHookInboundClaimEvent["location"];
@@ -228,6 +229,7 @@ export function deriveInboundMessageHookContext(
     guildId: ctx.GroupSpace,
     channelName: ctx.GroupChannel,
     isGroup,
+    inboundEventKind: ctx.InboundEventKind,
     groupId: isGroup ? conversationId : undefined,
     topicName: ctx.TopicName,
     ...(hasLocation
@@ -474,6 +476,9 @@ function buildPluginInboundClaimEvent(
     senderId: canonical.senderId,
     senderName: canonical.senderName,
     senderUsername: canonical.senderUsername,
+    provider: canonical.provider ?? canonical.channelId,
+    eventKind: canonical.inboundEventKind,
+    eventType: "message",
     ...(canonical.replyToId !== undefined ? { replyToId: canonical.replyToId } : {}),
     ...(canonical.replyToIdFull !== undefined ? { replyToIdFull: canonical.replyToIdFull } : {}),
     ...(canonical.replyToBody !== undefined ? { replyToBody: canonical.replyToBody } : {}),

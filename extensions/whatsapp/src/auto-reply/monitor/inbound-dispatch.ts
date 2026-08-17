@@ -36,6 +36,7 @@ import type {
 } from "../deliver-reply.js";
 import { createWhatsAppReplyTransportContext } from "../deliver-reply.js";
 import { markWhatsAppVisibleDeliveryError } from "../util.js";
+import { resolveGroupDeliveryPolicyFor } from "./group-activation.js";
 import { formatGroupMembers } from "./group-members.js";
 import type { GroupHistoryEntry } from "./inbound-context.js";
 import {
@@ -687,6 +688,16 @@ export function createWhatsAppReplyPlan(params: {
   ): Promise<WhatsAppReplyDeliveryVisibility> => {
     const reply = resolveSendableOutboundReplyParts(normalizedDeliveryPayload);
     if (!reply.hasMedia && !reply.text.trim()) {
+      return whatsAppReplyDeliveryVisibility(false);
+    }
+    if (
+      params.inbound.conversation.kind === "group" &&
+      resolveGroupDeliveryPolicyFor({
+        cfg: params.cfg,
+        accountId: params.route.accountId,
+        conversationId,
+      }) === "plugin-only"
+    ) {
       return whatsAppReplyDeliveryVisibility(false);
     }
     let delivery: WhatsAppReplyDeliveryResult;
