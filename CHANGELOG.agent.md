@@ -1,5 +1,9 @@
 # Agent Changelog
 
+## 2026-11-30
+
+**Log běhů cronu načítá synchronně jen požadované nejnovější řádky.**
+
 ## 2026-11-20
 
 **oMLX memory guard prevents false context overflow and compaction**
