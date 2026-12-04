@@ -195,11 +195,26 @@ export function readCronRunLogEntriesSync(params: {
   const limit = Math.max(1, Math.min(5000, Math.floor(params.limit ?? 200)));
   const storeKey = cronStoreKey(params.storePath);
   const jobId = params.jobId ? assertSafeCronRunLogJobId(params.jobId) : undefined;
-  const rows = readCronRunLogRows(openOpenClawStateDatabase().db, storeKey, jobId);
-  return rows
-    .map(parseStoredRunLogEntry)
-    .filter((entry): entry is CronRunLogEntry => entry !== null)
-    .slice(-limit);
+  const db = openOpenClawStateDatabase().db;
+  const entries: CronRunLogEntry[] = [];
+  let offset = 0;
+  while (entries.length < limit) {
+    const remaining = limit - entries.length;
+    const rows = readCronRunLogRows(db, storeKey, jobId, remaining, offset);
+    for (const row of rows) {
+      const entry = parseStoredRunLogEntry(row);
+      if (entry) {
+        entries.push(entry);
+      }
+    }
+    // Invalid payloads require older-row backfill. Count physical rows in the
+    // offset so corrupt batches and equal (ts, seq) keys across jobs are not repeated.
+    offset += rows.length;
+    if (rows.length < remaining) {
+      break;
+    }
+  }
+  return entries.toReversed();
 }
 
 function normalizeRunStatusFilter(status?: string): CronRunLogStatusFilter {

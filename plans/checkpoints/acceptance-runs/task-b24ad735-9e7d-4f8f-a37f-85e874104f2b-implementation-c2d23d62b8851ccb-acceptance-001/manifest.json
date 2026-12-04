@@ -1,0 +1,35 @@
+{
+  "concurrentContext": [],
+  "evaluationTarget": {
+    "acceptanceDispatchAt": "2026-11-30T21:51:03+00:00",
+    "implementingStartedAt": "2026-11-30T21:43:13+00:00",
+    "taskFile": "plans/tasks/2026-11-30_cron-run-log-sync-read-bounded.md",
+    "taskId": "task-b24ad735-9e7d-4f8f-a37f-85e874104f2b",
+    "title": "Cron run log: synchronous reads load only the requested newest rows"
+  },
+  "goals": [
+    {
+      "id": "goal-001",
+      "summary": "Cron run log: synchronous reads load only the requested newest rows"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v2",
+  "runId": "task-b24ad735-9e7d-4f8f-a37f-85e874104f2b-implementation-c2d23d62b8851ccb-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "taskArtifacts": [
+    {
+      "mediaKind": "text/markdown",
+      "path": "plans/checkpoints/task-b24ad735-9e7d-4f8f-a37f-85e874104f2b.checkpoint.md",
+      "provenance": "untracked",
+      "size": 3153
+    },
+    {
+      "mediaKind": "text/markdown",
+      "path": "plans/checkpoints/task-b24ad735-9e7d-4f8f-a37f-85e874104f2b.red-green-proof.md",
+      "provenance": "untracked",
+      "size": 5831
+    }
+  ],
+  "taskId": "task-b24ad735-9e7d-4f8f-a37f-85e874104f2b",
+  "tddRequired": true
+}

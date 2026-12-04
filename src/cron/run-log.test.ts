@@ -2,8 +2,10 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { migrateLegacyCronRunLogsToSqlite } from "../commands/doctor/cron/legacy-run-log-migration.js";
+import * as sqlite from "../infra/kysely-sync.js";
+import { openOpenClawStateDatabase } from "../state/openclaw-state-db.js";
 import {
   appendCronRunLog,
   DEFAULT_CRON_RUN_LOG_KEEP_LINES,
@@ -14,6 +16,7 @@ import {
   readCronRunLogEntriesSync,
   resolveCronRunLogPruneOptions,
 } from "./run-log.js";
+import { cronStoreKey } from "./store/key.js";
 
 describe("cron run log", () => {
   it("resolves prune options from config with defaults", () => {
@@ -119,6 +122,153 @@ describe("cron run log", () => {
       expect(jobEntries[0]?.runAtMs).toBe(900);
       expect(jobEntries[0]?.durationMs).toBe(100);
       expect(readCronRunLogEntriesSync({ storePath, jobId: "missing" })).toStrictEqual([]);
+    });
+  });
+
+  describe("bounded synchronous reads", () => {
+    function observeReads() {
+      const execute = sqlite.executeSqliteQuerySync;
+      const batches: { sql: string; parameters: readonly unknown[]; count: number }[] = [];
+      const spy = vi.spyOn(sqlite, "executeSqliteQuerySync").mockImplementation((db, query) => {
+        const compiled = query.compile();
+        const result = execute(db, query);
+        if (compiled.sql.startsWith("select") && compiled.sql.includes('"cron_run_logs"')) {
+          batches.push({
+            sql: compiled.sql,
+            parameters: compiled.parameters,
+            count: result.rows.length,
+          });
+        }
+        return result;
+      });
+      return { batches, restore: () => spy.mockRestore() };
+    }
+
+    it.each(["job-1", undefined])("bounds newest-row materialization for %s", async (jobId) => {
+      await withRunLogDir("openclaw-cron-log-bounded-", async (dir) => {
+        const storePath = storePathForDir(dir);
+        for (const ts of [3, 1, 8, 2, 7, 4, 6, 5]) {
+          await appendCronRunLog({ storePath, entry: { ts, jobId: "job-1", action: "finished" } });
+        }
+        await appendCronRunLog({ storePath, entry: { ts: 0, jobId: "job-2", action: "finished" } });
+        await appendCronRunLog({
+          storePath: `${storePath}.other`,
+          entry: { ts: 99, jobId: "job-1", action: "finished" },
+        });
+        const observation = observeReads();
+        try {
+          expect(
+            readCronRunLogEntriesSync({ storePath, jobId, limit: 3 }).map((entry) => entry.ts),
+          ).toEqual([6, 7, 8]);
+          expect(observation.batches.map((batch) => batch.count)).toEqual([3]);
+          expect(observation.batches[0]?.sql).toContain("limit ? offset ?");
+          expect(observation.batches[0]?.parameters.slice(-2)).toEqual([3, 0]);
+        } finally {
+          observation.restore();
+        }
+      });
+    });
+
+    it.each([
+      {
+        invalid: [8, 6],
+        expected: [4, 5, 7],
+        bounds: [
+          [3, 0],
+          [2, 3],
+        ],
+        counts: [3, 2],
+      },
+      {
+        invalid: [8, 7, 6, 5, 4, 3],
+        expected: [1, 2],
+        bounds: [
+          [3, 0],
+          [3, 3],
+          [3, 6],
+        ],
+        counts: [3, 3, 2],
+      },
+      {
+        invalid: [1, 2, 3, 4, 5, 6, 7, 8],
+        expected: [],
+        bounds: [
+          [3, 0],
+          [3, 3],
+          [3, 6],
+        ],
+        counts: [3, 3, 2],
+      },
+    ])("backfills invalid rows: $invalid", async ({ invalid, expected, bounds, counts }) => {
+      await withRunLogDir("openclaw-cron-log-backfill-", async (dir) => {
+        const storePath = storePathForDir(dir);
+        for (let ts = 1; ts <= 8; ts++) {
+          await appendCronRunLog({ storePath, entry: { ts, jobId: "job-1", action: "finished" } });
+        }
+        const db = openOpenClawStateDatabase().db;
+        for (const ts of invalid) {
+          sqlite.executeSqliteQuerySync(
+            db,
+            sqlite
+              .getNodeSqliteKysely<{
+                cron_run_logs: { store_key: string; ts: number; entry_json: string };
+              }>(db)
+              .updateTable("cron_run_logs")
+              .set({ entry_json: ts === 6 ? "{}" : '{"bad":' })
+              .where("store_key", "=", cronStoreKey(storePath))
+              .where("ts", "=", ts),
+          );
+        }
+        const observation = observeReads();
+        try {
+          expect(
+            readCronRunLogEntriesSync({ storePath, limit: 3 }).map((entry) => entry.ts),
+          ).toEqual(expected);
+          expect(observation.batches.map((batch) => batch.count)).toEqual(counts);
+          expect(observation.batches.map((batch) => batch.parameters.slice(-2))).toEqual(bounds);
+          expect(observation.batches.every((batch) => batch.sql.includes("limit ? offset ?"))).toBe(
+            true,
+          );
+        } finally {
+          observation.restore();
+        }
+      });
+    });
+
+    it("preserves timestamp ties, short/empty scopes, and limit normalization", async () => {
+      await withRunLogDir("openclaw-cron-log-ties-", async (dir) => {
+        const storePath = storePathForDir(dir);
+        for (const jobId of ["b", "a", "b", "a"]) {
+          await appendCronRunLog({ storePath, entry: { ts: 1, jobId, action: "finished" } });
+        }
+        const db = openOpenClawStateDatabase().db;
+        // Characterize the original ascending query, including SQLite's implicit tie order.
+        const previous = sqlite
+          .executeSqliteQuerySync(
+            db,
+            sqlite
+              .getNodeSqliteKysely<{
+                cron_run_logs: { store_key: string; job_id: string; ts: number; seq: number };
+              }>(db)
+              .selectFrom("cron_run_logs")
+              .selectAll()
+              .where("store_key", "=", cronStoreKey(storePath))
+              .orderBy("ts", "asc")
+              .orderBy("seq", "asc"),
+          )
+          .rows.map((row) => row.job_id);
+        for (const limit of [undefined, 0, -1, 1.9, 3, 10, 6000, Infinity]) {
+          const normalized = Math.max(1, Math.min(5000, Math.floor(limit ?? 200)));
+          expect(
+            readCronRunLogEntriesSync({ storePath, limit }).map((entry) => entry.jobId),
+          ).toEqual(previous.slice(-normalized));
+          expect(readCronRunLogEntriesSync({ storePath, jobId: "a", limit })).toHaveLength(
+            Math.min(2, normalized),
+          );
+        }
+        expect(readCronRunLogEntriesSync({ storePath, jobId: "missing" })).toEqual([]);
+        expect(readCronRunLogEntriesSync({ storePath: `${storePath}.empty` })).toEqual([]);
+      });
     });
   });
 

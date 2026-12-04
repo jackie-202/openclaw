@@ -110,11 +110,13 @@ export function parseStoredRunLogEntry(row: CronRunLogRow): CronRunLogEntry | nu
   };
 }
 
-/** Reads run-log rows for one store, optionally scoped to one job, in chronological order. */
+/** Reads a bounded newest-first batch for synchronous reconciliation. */
 export function readCronRunLogRows(
   db: DatabaseSync,
   storeKey: string,
-  jobId?: string,
+  jobId: string | undefined,
+  limit: number,
+  offset: number,
 ): CronRunLogRow[] {
   let query = getCronRunLogKysely(db)
     .selectFrom("cron_run_logs")
@@ -123,7 +125,10 @@ export function readCronRunLogRows(
   if (jobId) {
     query = query.where("job_id", "=", jobId);
   }
-  return executeSqliteQuerySync(db, query.orderBy("ts", "asc").orderBy("seq", "asc")).rows;
+  return executeSqliteQuerySync(
+    db,
+    query.orderBy("ts", "desc").orderBy("seq", "desc").limit(limit).offset(offset),
+  ).rows;
 }
 
 function applyRunLogFilters<Output>(
