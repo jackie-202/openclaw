@@ -1,0 +1,21 @@
+{
+  "concurrentContext": [],
+  "evaluationTarget": {
+    "acceptanceDispatchAt": "2026-08-20T09:59:40+00:00",
+    "implementingStartedAt": "2026-08-20T09:20:02+00:00",
+    "taskFile": "plans/tasks/2026-08-20_followup-quick-reef-7592-close-family-13-diagnostics-generation-and-promotion-gates.md",
+    "taskId": "quick-reef-7592",
+    "title": "[acceptance-fix] Close Family 13 diagnostics generation and promotion gates: goal-001: Close Family 13 diagnostics gener"
+  },
+  "goals": [
+    {
+      "id": "goal-001",
+      "summary": "[acceptance-fix] Close Family 13 diagnostics generation and promotion gates: goal-001: Close Family 13 diagnostics gener"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "quick-reef-7592-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "taskId": "quick-reef-7592",
+  "tddRequired": false
+}

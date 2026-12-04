@@ -1,0 +1,47 @@
+{
+  "findings": [
+    {
+      "claim": "The required Family 13 diagnostic entry point and superseding production-delta classification are still absent from the supplied task-scoped implementation.",
+      "crossCutting": false,
+      "findingType": "required_implementation_missing",
+      "goalIds": [
+        "goal-001"
+      ],
+      "id": "finding-001",
+      "kind": "correctness",
+      "observed": "The task-scoped diff contains no package.json change adding test:deliberation:km-integration and no plans/investigations/bold-crag-0237_family13-current-deliberation-inventory-and-transfer-map.md content or change containing the 90eeb86db1e74fc6048a641a5095cdd4b665d72c classification. The supplied checkpoint only asserts that both are present; it does not supply either implementation artifact, despite the follow-up plan requiring both paths in task-scoped implementation evidence.",
+      "rationale": "Goal-001 exists specifically to deliver the two artifacts omitted from the parent acceptance run. Assertions in a checkpoint cannot establish delivery when the supplied implementation material again omits both required components, independently of Test Gate status.",
+      "required": "Supply the exact root test:deliberation:km-integration script entry and the superseding 90eeb86db1e74fc6048a641a5095cdd4b665d72c Family 13 transfer-map classification in the task-scoped implementation material.",
+      "sources": [
+        {
+          "kind": "plan",
+          "reference": "plans/2026-08-20_bright-dune-9399_acceptance-fix-close-family-13-diagnostics-generation-and.md"
+        },
+        {
+          "kind": "artifact",
+          "reference": "plans/checkpoints/bright-dune-9399.checkpoint.md"
+        },
+        {
+          "kind": "file",
+          "reference": "package.json"
+        },
+        {
+          "kind": "file",
+          "reference": "plans/investigations/bold-crag-0237_family13-current-deliberation-inventory-and-transfer-map.md"
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "UNMET",
+      "summary": "[acceptance-fix] [acceptance-fix] Close Family 13 diagnostics generation and promotion gates: goal-001: Close Family 13"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "bright-dune-9399-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "working",
+  "taskId": "bright-dune-9399"
+}

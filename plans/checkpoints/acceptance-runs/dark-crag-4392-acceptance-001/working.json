@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "claim": "The required TDD proof does not establish byte-only truncation completeness.",
+      "crossCutting": false,
+      "findingType": "required_tdd_proof_missing",
+      "goalIds": [
+        "goal-001"
+      ],
+      "id": "finding-001",
+      "kind": "evidence",
+      "observed": "The supplied regression fixture contains 50 oversized messages. The v2 handler marks a 50-message result incomplete before byte trimming, so its passing assertion of complete: false cannot demonstrate that final 32 KiB trimming independently changes completeness. The proof supplies no genuine RED for a fewer-than-50 byte-only fixture.",
+      "rationale": "The canonical acceptance repair explicitly requires coverage where byte enforcement removes messages without the 50-message cap already making the result incomplete. With tddRequired true, the supplied proof is invalid for that required behavioral regression.",
+      "required": "Add a fewer-than-50 oversized-message regression that proves byte trimming occurs and reports complete: false, and record valid RED provenance plus fresh GREEN evidence for that case.",
+      "sources": [
+        {
+          "kind": "file",
+          "reference": "extensions/deliberation/src/history-read.test.ts:216"
+        },
+        {
+          "kind": "artifact",
+          "reference": "plans/checkpoints/dark-crag-4392.red-green-proof.md"
+        },
+        {
+          "kind": "plan",
+          "reference": "plans/2026-08-18_dark-crag-4392_restore-deliberation-history-read-through-a-supported-host.md"
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "UNMET",
+      "summary": "[acceptance-fix] Restore Deliberation history read through a supported host capability: goal-001: Restore Deliberation h"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "dark-crag-4392-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "working",
+  "taskId": "dark-crag-4392"
+}

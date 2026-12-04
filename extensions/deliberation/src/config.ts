@@ -37,7 +37,7 @@ const configSchema = z
           .url()
           .refine((value) => {
             const url = new URL(value);
-            const authority = value.slice(value.indexOf("//") + 2).split(/[/?#]/, 1)[0];
+            const authority = value.slice(value.indexOf("//") + 2).split(/[/?#]/, 1)[0] ?? "";
             const isLiteralLoopbackHttp =
               url.protocol === "http:" &&
               (url.hostname === "127.0.0.1" || url.hostname === "[::1]") &&

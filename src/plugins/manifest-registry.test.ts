@@ -527,6 +527,67 @@ describe("loadPluginManifestRegistry", () => {
     expect(manifestChangeCase.secondName).toBe("After");
   });
 
+  it("preserves deduplicated expected hooks in declaration order", () => {
+    const dir = makeTempDir();
+    writeManifest(dir, {
+      id: "expected-hooks",
+      configSchema: { type: "object" },
+      expectedHooks: ["message_sending", "before_dispatch", "message_sending"],
+    });
+
+    const registry = loadSingleCandidateRegistry({
+      idHint: "expected-hooks",
+      rootDir: dir,
+      origin: "workspace",
+    });
+
+    expect(registry.plugins[0]?.expectedHooks).toEqual(["message_sending", "before_dispatch"]);
+  });
+
+  it.each([
+    ["omitted", undefined],
+    ["empty", []],
+  ])("omits %s expected hooks", (_label, expectedHooks) => {
+    const dir = makeTempDir();
+    writeManifest(dir, {
+      id: "optional-expected-hooks",
+      configSchema: { type: "object" },
+      ...(expectedHooks === undefined ? {} : { expectedHooks }),
+    });
+
+    const registry = loadSingleCandidateRegistry({
+      idHint: "optional-expected-hooks",
+      rootDir: dir,
+      origin: "workspace",
+    });
+
+    expect(registry.plugins[0]).not.toHaveProperty("expectedHooks");
+  });
+
+  it.each([
+    ["non-array", "before_dispatch"],
+    ["unknown hook", ["before_dispatch", "not_a_hook"]],
+  ])("rejects %s expected hooks", (_label, expectedHooks) => {
+    const dir = makeTempDir();
+    writeManifest(dir, {
+      id: "invalid-expected-hooks",
+      configSchema: { type: "object" },
+      expectedHooks,
+    });
+
+    const registry = loadSingleCandidateRegistry({
+      idHint: "invalid-expected-hooks",
+      rootDir: dir,
+      origin: "workspace",
+    });
+
+    expect(registry.plugins).toEqual([]);
+    expectRegistryDiagnosticContains(
+      registry,
+      "plugin manifest expectedHooks must be an array of canonical hook names",
+    );
+  });
+
   it("synthesizes an empty manifest for explicitly configured standalone files", () => {
     const dir = makeTempDir();
     const source = path.join(dir, "maintenance-access.ts");

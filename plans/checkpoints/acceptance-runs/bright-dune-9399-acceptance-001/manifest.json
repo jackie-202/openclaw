@@ -1,0 +1,21 @@
+{
+  "concurrentContext": [],
+  "evaluationTarget": {
+    "acceptanceDispatchAt": "2026-08-20T10:17:42+00:00",
+    "implementingStartedAt": "2026-08-20T10:10:17+00:00",
+    "taskFile": "plans/tasks/2026-08-20_followup-bright-dune-9399-acceptance-fix-close-family-13-diagnostics-generation-and-pr.md",
+    "taskId": "bright-dune-9399",
+    "title": "[acceptance-fix] [acceptance-fix] Close Family 13 diagnostics generation and promotion gates: goal-001: Close Family 13 "
+  },
+  "goals": [
+    {
+      "id": "goal-001",
+      "summary": "[acceptance-fix] [acceptance-fix] Close Family 13 diagnostics generation and promotion gates: goal-001: Close Family 13"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "bright-dune-9399-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "taskId": "bright-dune-9399",
+  "tddRequired": false
+}

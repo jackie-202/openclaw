@@ -33,6 +33,7 @@ import { cleanupDiscordProviderStartup } from "./provider.cleanup.js";
 import { resolveDiscordProviderCommandSpecs } from "./provider.commands.js";
 import { logDiscordResolvedConfig } from "./provider.config-log.js";
 import { runDiscordCommandDeployInBackground } from "./provider.deploy.js";
+import { registerDiscordHistoryRuntime } from "./provider.history.js";
 import { createDiscordProviderInteractionSurface } from "./provider.interactions.js";
 import { logDiscordStartupPhase as logDiscordStartupPhaseBase } from "./provider.startup-log.js";
 import {
@@ -305,6 +306,13 @@ export async function monitorDiscordProvider(opts: MonitorDiscordOpts = {}) {
   let earlyGatewayEmitter = gatewaySupervisor?.emitter;
   let onEarlyGatewayDebug: ((msg: unknown) => void) | undefined;
   try {
+    registerDiscordHistoryRuntime({
+      channelRuntime: opts.channelRuntime,
+      accountId: account.accountId,
+      token,
+      cfg,
+      abortSignal: opts.abortSignal,
+    });
     const { commands, components, modals } = createDiscordProviderInteractionSurface({
       cfg,
       discordConfig: discordCfg,

@@ -19,8 +19,6 @@ export type WhatsAppReactionLevel = ReactionLevel;
 
 export type WhatsAppGroupConfig = {
   requireMention?: boolean;
-  /** Disable built-in replies while still allowing claiming inbound plugins to handle the group. */
-  deliveryPolicy?: "auto-reply" | "plugin-only";
   tools?: GroupToolPolicyConfig;
   toolsBySender?: GroupToolPolicyBySenderConfig;
   /** Optional system prompt for this group. */

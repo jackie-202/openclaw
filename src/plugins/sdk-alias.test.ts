@@ -252,12 +252,37 @@ function createPluginSdkAliasTargetFixture(params?: {
     srcFile: `channel-runtime-context${sourceChannelRuntimeExtension}`,
     distFile: "channel-runtime-context.js",
     packageExports: {
+      "./plugin-sdk/channel-history-runtime": {
+        default: "./dist/plugin-sdk/channel-history-runtime.js",
+      },
       "./plugin-sdk/channel-runtime-context": {
         default: "./dist/plugin-sdk/channel-runtime-context.js",
       },
       "./plugin-sdk/plugin-entry": { default: "./dist/plugin-sdk/plugin-entry.js" },
     },
   });
+  const sourceChannelHistoryPath = path.join(
+    fixture.root,
+    "src",
+    "plugin-sdk",
+    "channel-history-runtime.ts",
+  );
+  const distChannelHistoryPath = path.join(
+    fixture.root,
+    "dist",
+    "plugin-sdk",
+    "channel-history-runtime.js",
+  );
+  fs.writeFileSync(
+    sourceChannelHistoryPath,
+    "export const readChannelHistory = () => [];\n",
+    "utf-8",
+  );
+  fs.writeFileSync(
+    distChannelHistoryPath,
+    "export const readChannelHistory = () => [];\n",
+    "utf-8",
+  );
   const sourcePluginEntryPath = path.join(fixture.root, "src", "plugin-sdk", "plugin-entry.ts");
   const distPluginEntryPath = path.join(fixture.root, "dist", "plugin-sdk", "plugin-entry.js");
   fs.writeFileSync(
@@ -272,6 +297,7 @@ function createPluginSdkAliasTargetFixture(params?: {
   );
   return {
     fixture,
+    sourceChannelHistoryPath,
     sourceChannelRuntimePath: path.join(
       fixture.root,
       "src",
@@ -284,6 +310,7 @@ function createPluginSdkAliasTargetFixture(params?: {
       "plugin-sdk",
       "channel-runtime-context.js",
     ),
+    distChannelHistoryPath,
     sourcePluginEntryPath,
     distPluginEntryPath,
   };
@@ -411,10 +438,19 @@ function expectResolvedFixturePath(params: {
 function expectPluginSdkAliasTargets(
   aliases: Record<string, string | undefined>,
   params: {
+    channelHistoryPath?: string;
     channelRuntimePath?: string;
     pluginEntryPath?: string;
   },
 ) {
+  if (params.channelHistoryPath) {
+    expect(fs.realpathSync(aliases["openclaw/plugin-sdk/channel-history-runtime"] ?? "")).toBe(
+      fs.realpathSync(params.channelHistoryPath),
+    );
+    expect(fs.realpathSync(aliases["@openclaw/plugin-sdk/channel-history-runtime"] ?? "")).toBe(
+      fs.realpathSync(params.channelHistoryPath),
+    );
+  }
   if (params.channelRuntimePath) {
     expect(fs.realpathSync(aliases["openclaw/plugin-sdk/channel-runtime-context"] ?? "")).toBe(
       fs.realpathSync(params.channelRuntimePath),
@@ -778,8 +814,13 @@ describe("plugin sdk alias helpers", () => {
   });
 
   it("builds plugin-sdk aliases from the module being loaded, not the loader location", () => {
-    const { fixture, sourceChannelRuntimePath, distChannelRuntimePath } =
-      createPluginSdkAliasTargetFixture();
+    const {
+      fixture,
+      sourceChannelHistoryPath,
+      sourceChannelRuntimePath,
+      distChannelHistoryPath,
+      distChannelRuntimePath,
+    } = createPluginSdkAliasTargetFixture();
     const sourcePluginEntry = writePluginEntry(
       fixture.root,
       bundledPluginFile("demo", "src/index.ts"),
@@ -789,6 +830,7 @@ describe("plugin sdk alias helpers", () => {
       buildPluginLoaderAliasMap(sourcePluginEntry),
     );
     expectPluginSdkAliasTargets(sourceAliases, {
+      channelHistoryPath: sourceChannelHistoryPath,
       channelRuntimePath: sourceChannelRuntimePath,
     });
 
@@ -801,6 +843,7 @@ describe("plugin sdk alias helpers", () => {
       buildPluginLoaderAliasMap(distPluginEntry),
     );
     expectPluginSdkAliasTargets(distAliases, {
+      channelHistoryPath: distChannelHistoryPath,
       channelRuntimePath: distChannelRuntimePath,
     });
   });

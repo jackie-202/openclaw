@@ -1,0 +1,43 @@
+{
+  "findings": [
+    {
+      "claim": "The required TDD proof is invalid for the byte-only truncation regression.",
+      "crossCutting": false,
+      "findingType": "required_tdd_proof_missing",
+      "goalIds": [
+        "goal-001"
+      ],
+      "id": "finding-001",
+      "kind": "evidence",
+      "observed": "The cited historical RED in cool-peak-5438 exercises the supported-host capability in plugin.test.ts, not the fewer-than-50 oversized-message assertion in history-read.test.ts. The supplied proof itself states the historical RED is for the predecessor capability, while the 49-message byte-only regression has only a fresh GREEN run.",
+      "rationale": "With tddRequired true, historical RED provenance is valid only when it proves the same byte-only assertion. The supplied predecessor failure is explicitly non-matching, so it cannot establish the required RED/GREEN evidence cycle for this acceptance-fix goal.",
+      "required": "Provide genuine matching historical RED provenance for the 49-message byte-only truncation assertion, or escalate the unavailable provenance as required by the task rather than treating the unrelated capability RED as valid.",
+      "sources": [
+        {
+          "kind": "artifact",
+          "reference": "plans/checkpoints/bold-fork-9099.red-green-proof.md:3"
+        },
+        {
+          "kind": "artifact",
+          "reference": "plans/checkpoints/cool-peak-5438.red-green-proof.md:14"
+        },
+        {
+          "kind": "plan",
+          "reference": "plans/2026-08-18_bold-fork-9099_acceptance-fix-restore-deliberation-history-read-through-a.md:30"
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "UNMET",
+      "summary": "[acceptance-fix] [acceptance-fix] Restore Deliberation history read through a supported host capability: goal-001: Resto"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "bold-fork-9099-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "working",
+  "taskId": "bold-fork-9099"
+}

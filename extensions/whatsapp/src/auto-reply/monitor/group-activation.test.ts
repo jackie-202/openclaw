@@ -9,7 +9,7 @@ import {
 } from "openclaw/plugin-sdk/session-store-runtime";
 import { closeOpenClawAgentDatabasesForTest } from "openclaw/plugin-sdk/sqlite-runtime-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveGroupActivationFor, resolveGroupDeliveryPolicyFor } from "./group-activation.js";
+import { resolveGroupActivationFor } from "./group-activation.js";
 
 const GROUP_CONVERSATION_ID = "123@g.us";
 const LEGACY_GROUP_SESSION_KEY = "agent:main:whatsapp:group:123@g.us";
@@ -212,37 +212,5 @@ describe("resolveGroupActivationFor", () => {
     });
 
     expect(activation).toBe("always");
-  });
-});
-
-describe("resolveGroupDeliveryPolicyFor", () => {
-  it("resolves an explicit conversation policy before the wildcard default", () => {
-    const cfg = {
-      channels: {
-        whatsapp: {
-          groups: {
-            "*": { deliveryPolicy: "plugin-only" },
-            [GROUP_CONVERSATION_ID]: { deliveryPolicy: "auto-reply" },
-          },
-        },
-      },
-    } as never;
-    expect(resolveGroupDeliveryPolicyFor({ cfg, conversationId: GROUP_CONVERSATION_ID })).toBe(
-      "auto-reply",
-    );
-  });
-
-  it("falls back through wildcard policy to auto-reply", () => {
-    expect(
-      resolveGroupDeliveryPolicyFor({
-        cfg: {
-          channels: { whatsapp: { groups: { "*": { deliveryPolicy: "plugin-only" } } } },
-        } as never,
-        conversationId: GROUP_CONVERSATION_ID,
-      }),
-    ).toBe("plugin-only");
-    expect(
-      resolveGroupDeliveryPolicyFor({ cfg: {} as never, conversationId: GROUP_CONVERSATION_ID }),
-    ).toBe("auto-reply");
   });
 });

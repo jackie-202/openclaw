@@ -11,7 +11,7 @@ import {
 import { ChannelDeliveryStreamingConfigSchema } from "./zod-schema.core.js";
 
 const WhatsAppGroupEntrySchema = buildGroupEntrySchema(
-  { deliveryPolicy: z.enum(["auto-reply", "plugin-only"]).optional() },
+  {},
   {
     omit: ["skills", "enabled", "allowFrom"],
   },

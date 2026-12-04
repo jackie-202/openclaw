@@ -1,0 +1,16 @@
+{
+  "classification": "ACCEPT",
+  "findings": [],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "MET",
+      "summary": "Drop deferred WhatsApp login-normalization customization from OpenClaw Next"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "wild-reef-4110-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "finalized",
+  "taskId": "wild-reef-4110"
+}

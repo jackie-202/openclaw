@@ -8,6 +8,7 @@ import { matchRootFileOpenFailure, openRootFileSync } from "../infra/boundary-fi
 import { isRecord } from "../utils.js";
 import { parseJsonWithJson5Fallback } from "../utils/parse-json-compat.js";
 import { coerceDoctorSessionRouteStateOwners } from "./doctor-session-route-state-owner-types.js";
+import { isPluginHookName, type PluginHookName } from "./hook-types.js";
 import * as capabilityNormalizers from "./manifest-capability-normalizers.js";
 import { normalizeManifestCommandAliases } from "./manifest-command-aliases.js";
 import * as modelProviderNormalizers from "./manifest-model-provider-normalizers.js";
@@ -200,6 +201,19 @@ export function loadPluginManifest(
     return cacheResult({ ok: false, error: "plugin manifest requires configSchema", manifestPath });
   }
 
+  let expectedHooks: PluginHookName[] | undefined;
+  if (raw.expectedHooks !== undefined) {
+    if (!Array.isArray(raw.expectedHooks) || !raw.expectedHooks.every(isPluginHookName)) {
+      return cacheResult({
+        ok: false,
+        error: "plugin manifest expectedHooks must be an array of canonical hook names",
+        manifestPath,
+      });
+    }
+    const normalizedExpectedHooks = [...new Set(raw.expectedHooks)];
+    expectedHooks = normalizedExpectedHooks.length > 0 ? normalizedExpectedHooks : undefined;
+  }
+
   const requiresPlugins = normalizeTrimmedStringList(raw.requiresPlugins);
   const enabledByDefaultOnPlatforms = setupNormalizers.normalizeManifestDefaultPlatforms(
     raw.enabledByDefaultOnPlatforms,
@@ -226,6 +240,7 @@ export function loadPluginManifest(
   const manifestBeforeDashboard = {
     id,
     configSchema,
+    ...(expectedHooks ? { expectedHooks } : {}),
     ...(requiresPlugins.length > 0 ? { requiresPlugins } : {}),
     ...(raw.enabledByDefault === true ? { enabledByDefault: true } : {}),
     ...(enabledByDefaultOnPlatforms.length > 0 ? { enabledByDefaultOnPlatforms } : {}),

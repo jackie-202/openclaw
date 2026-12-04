@@ -340,6 +340,37 @@ export async function prepareDispatchOperation(state: PrepareDispatchOperationCo
     }
   }
 
+  if (hookRunner?.hasHooks("inbound_claim")) {
+    await state.prepareHookMediaMetadata();
+    if (isPreDispatchOperationAborted()) {
+      return { status: "complete" as const, result: finishReplyOperationAbortedDispatch() };
+    }
+    const globalClaimResult = await state.runWithDispatchLifecycleAdmission(
+      async () =>
+        await hookRunner.runInboundClaim(
+          state.hookState.inboundClaimEvent,
+          state.hookState.inboundClaimContext,
+        ),
+    );
+    if (isPreDispatchOperationAborted()) {
+      return { status: "complete" as const, result: finishReplyOperationAbortedDispatch() };
+    }
+    if (globalClaimResult?.handled) {
+      emitMessageReceivedHooks();
+      markIdle("plugin_broadcast_claim");
+      recordProcessed("completed", { reason: "plugin-broadcast-claimed" });
+      commitInboundDedupeIfClaimed();
+      completeDispatchReplyOperation();
+      return {
+        status: "complete" as const,
+        result: attachSourceReplyDeliveryMode({
+          queuedFinal: false,
+          counts: dispatcher.getQueuedCounts(),
+        }),
+      };
+    }
+  }
+
   emitMessageReceivedHooks();
   return { status: "ready" as const, state };
 }

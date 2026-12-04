@@ -1,0 +1,46 @@
+{
+  "classification": "correctness_reject",
+  "findings": [
+    {
+      "claim": "Family 13 diagnostics generation and promotion gates were not closed.",
+      "crossCutting": false,
+      "effect": "blocking",
+      "findingType": "required_implementation_missing",
+      "goalIds": [
+        "goal-001"
+      ],
+      "id": "finding-001",
+      "kind": "correctness",
+      "observed": "The checkpoint records that the production source anchor moved and that the task therefore stopped before adding the root diagnostic script, regenerating canonical artifacts, or running the repository-local promotion gates.",
+      "policyRule": "catalog:required_implementation_missing:blocking",
+      "rationale": "Stopping on the unclassified production delta satisfies the task's safety condition, but it leaves the task's objective and required deliverables incomplete rather than delivered.",
+      "required": "Classify the new production Deliberation delta, refresh the Family 13 transfer plan, then complete the required diagnostic wiring, canonical regeneration checks, and repository-local promotion gates without silently promoting the delta.",
+      "sources": [
+        {
+          "kind": "file",
+          "reference": "plans/tasks/2026-08-18_close-family13-diagnostics-generation-and-promotion-gates.md"
+        },
+        {
+          "kind": "plan",
+          "reference": "plans/2026-08-20_bold-crag-7768_close-family-13-diagnostics-generation-and-promotion-gates.md"
+        },
+        {
+          "kind": "artifact",
+          "reference": "plans/checkpoints/bold-crag-7768.checkpoint.md"
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "UNMET",
+      "summary": "Close Family 13 diagnostics generation and promotion gates"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "bold-crag-7768-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "finalized",
+  "taskId": "bold-crag-7768"
+}

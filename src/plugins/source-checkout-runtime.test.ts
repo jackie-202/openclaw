@@ -65,5 +65,10 @@ describe("source checkout bundled plugin runtime", () => {
     expect(deliberation?.source).toContain(
       `${path.sep}extensions${path.sep}deliberation${path.sep}index.ts`,
     );
+    expect(
+      registry.typedHooks
+        .filter((hook) => hook.pluginId === "deliberation")
+        .map((hook) => hook.hookName),
+    ).toEqual(["inbound_claim", "before_dispatch", "before_tool_call", "message_sending"]);
   });
 });

@@ -96,6 +96,35 @@ describe("WhatsApp prompt config Zod validation", () => {
     );
   });
 
+  it("keeps root and account group schemas limited to supported controls", () => {
+    const schema = WhatsAppConfigSchema.toJSONSchema({
+      target: "draft-07",
+      unrepresentable: "any",
+    }) as {
+      properties?: {
+        groups?: { additionalProperties?: { properties?: Record<string, unknown> } };
+        accounts?: {
+          additionalProperties?: {
+            properties?: {
+              groups?: { additionalProperties?: { properties?: Record<string, unknown> } };
+            };
+          };
+        };
+      };
+    };
+    const supported = ["requireMention", "systemPrompt", "tools", "toolsBySender"];
+
+    expect(
+      Object.keys(schema.properties?.groups?.additionalProperties?.properties ?? {}).toSorted(),
+    ).toEqual(supported);
+    expect(
+      Object.keys(
+        schema.properties?.accounts?.additionalProperties?.properties?.groups?.additionalProperties
+          ?.properties ?? {},
+      ).toSorted(),
+    ).toEqual(supported);
+  });
+
   it("accepts channel-level pluginHooks.messageReceived", () => {
     const config = {
       pluginHooks: {

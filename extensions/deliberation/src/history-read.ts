@@ -1,8 +1,8 @@
+import type { ChannelRuntimeSurface } from "openclaw/plugin-sdk/channel-contract";
 import {
-  readMessagesDiscord,
-  type DiscordHistoryMessage,
-  type OpenClawConfig,
-} from "openclaw/plugin-sdk/discord";
+  readChannelHistory,
+  type ChannelHistoryMessage,
+} from "openclaw/plugin-sdk/channel-history-runtime";
 import type { DeliberationConfig } from "./config.js";
 import { encodeSourceIdentity, parseSourceIdentity } from "./source-identity.js";
 
@@ -11,12 +11,6 @@ export const HISTORY_READ_LIMIT = 20;
 const FRESHNESS_PAGE_LIMIT = 50;
 const FRESHNESS_MESSAGE_LIMIT = 50;
 const FRESHNESS_BYTE_LIMIT = 32 * 1024;
-
-type HistoryReader = (
-  channelId: string,
-  query: { limit: number; before?: string; after?: string },
-  opts: { cfg: OpenClawConfig; accountId: string },
-) => Promise<DiscordHistoryMessage[]>;
 
 function readClosedRequest(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -48,12 +42,13 @@ function readClosedRequest(value: unknown) {
 }
 
 function snowflake(value: string): bigint {
-  if (!/^\d+$/.test(value))
+  if (!/^\d+$/.test(value)) {
     throw new Error("Discord history response contains an invalid snowflake");
+  }
   return BigInt(value);
 }
 
-function normalizeMessage(message: DiscordHistoryMessage) {
+function normalizeMessage(message: ChannelHistoryMessage) {
   if (
     typeof message.id !== "string" ||
     !message.id ||
@@ -80,14 +75,12 @@ function normalizeMessage(message: DiscordHistoryMessage) {
 
 export function createHistoryReadHandler(options: {
   config: DeliberationConfig;
-  openclawConfig: OpenClawConfig;
-  readMessages?: HistoryReader;
+  channelRuntime: ChannelRuntimeSurface;
 }) {
-  const reader = options.readMessages ?? readMessagesDiscord;
   return async (params: unknown) => {
     const request = readClosedRequest(params);
     const identity = parseSourceIdentity(request.sourceTarget);
-    if (!identity || identity.provider !== "discord" || options.config.enabled !== true) {
+    if (!identity || identity.provider !== "discord" || !options.config.enabled) {
       throw new Error("sourceTarget is not an enabled Discord source");
     }
     const routes = options.config.sources.filter(
@@ -102,14 +95,18 @@ export function createHistoryReadHandler(options: {
       throw new Error("sourceTarget is not a configured Deliberation source");
     }
     if (request.schemaVersion === 2) {
-      const providerOpts = { cfg: options.openclawConfig, accountId: identity.account };
-      const watermarkRows = await reader(
-        identity.channel,
-        { limit: 1, after: request.after },
-        providerOpts,
-      );
-      if (!Array.isArray(watermarkRows))
+      const runtimeTarget = {
+        channelRuntime: options.channelRuntime,
+        channelId: identity.provider,
+        accountId: identity.account,
+      };
+      const watermarkRows = await readChannelHistory({
+        ...runtimeTarget,
+        query: { target: identity.channel, limit: 1, after: request.after },
+      });
+      if (!Array.isArray(watermarkRows)) {
         throw new Error("Discord history response must be an array");
+      }
       const normalizedWatermark = watermarkRows.map(normalizeMessage);
       const cutoff = snowflake(request.after);
       const watermark = normalizedWatermark.reduce(
@@ -140,25 +137,40 @@ export function createHistoryReadHandler(options: {
       let before = String(watermark + 1n);
       let complete = true;
       while (true) {
-        const page = await reader(
-          identity.channel,
-          { limit: FRESHNESS_PAGE_LIMIT, after: request.after, before },
-          providerOpts,
-        );
-        if (!Array.isArray(page)) throw new Error("Discord history response must be an array");
+        const page = await readChannelHistory({
+          ...runtimeTarget,
+          query: {
+            target: identity.channel,
+            limit: FRESHNESS_PAGE_LIMIT,
+            before,
+          },
+        });
+        if (!Array.isArray(page)) {
+          throw new Error("Discord history response must be an array");
+        }
         const normalized = page.map(normalizeMessage);
-        if (normalized.length === 0) break;
+        if (normalized.length === 0) {
+          break;
+        }
         let oldest = snowflake(before);
+        let reachedCutoff = false;
         for (const message of normalized) {
           const id = snowflake(message.providerEventId);
-          if (id <= cutoff || id > watermark)
+          if (id > watermark) {
             throw new Error("Discord freshness response is outside captured bounds");
+          }
+          if (id <= cutoff) {
+            reachedCutoff = true;
+            continue;
+          }
           const existing = byId.get(message.providerEventId);
           if (existing && JSON.stringify(existing) !== JSON.stringify(message)) {
             throw new Error("Discord freshness response contains a conflicting message id");
           }
           byId.set(message.providerEventId, message);
-          if (id < oldest) oldest = id;
+          if (id < oldest) {
+            oldest = id;
+          }
         }
         const ordered = [...byId.values()].toSorted((left, right) =>
           snowflake(left.providerEventId) < snowflake(right.providerEventId) ? -1 : 1,
@@ -170,9 +182,15 @@ export function createHistoryReadHandler(options: {
           complete = false;
           break;
         }
-        if (normalized.length < FRESHNESS_PAGE_LIMIT) break;
-        if (String(oldest) === before)
+        if (reachedCutoff) {
+          break;
+        }
+        if (normalized.length < FRESHNESS_PAGE_LIMIT) {
+          break;
+        }
+        if (String(oldest) === before) {
           throw new Error("Discord freshness pagination did not advance");
+        }
         before = String(oldest);
       }
       const messages = [...byId.values()]
@@ -180,6 +198,13 @@ export function createHistoryReadHandler(options: {
           snowflake(left.providerEventId) < snowflake(right.providerEventId) ? -1 : 1,
         )
         .slice(-FRESHNESS_MESSAGE_LIMIT);
+      while (
+        messages.length > 0 &&
+        Buffer.byteLength(JSON.stringify(messages), "utf8") > FRESHNESS_BYTE_LIMIT
+      ) {
+        messages.shift();
+        complete = false;
+      }
       return {
         schemaVersion: 2 as const,
         sourceTarget: request.sourceTarget,
@@ -190,11 +215,12 @@ export function createHistoryReadHandler(options: {
         complete,
       };
     }
-    const raw = await reader(
-      identity.channel,
-      { limit: HISTORY_READ_LIMIT, before: request.before },
-      { cfg: options.openclawConfig, accountId: identity.account },
-    );
+    const raw = await readChannelHistory({
+      channelRuntime: options.channelRuntime,
+      channelId: identity.provider,
+      accountId: identity.account,
+      query: { target: identity.channel, limit: HISTORY_READ_LIMIT, before: request.before },
+    });
     if (!Array.isArray(raw)) {
       throw new Error("Discord history response must be an array");
     }

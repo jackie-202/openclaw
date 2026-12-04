@@ -1,0 +1,50 @@
+{
+  "classification": "correctness_reject",
+  "findings": [
+    {
+      "claim": "The required Family 13 diagnostic entry point and superseding production-delta classification were not delivered in the supplied task-scoped implementation.",
+      "crossCutting": false,
+      "effect": "blocking",
+      "findingType": "required_implementation_missing",
+      "goalIds": [
+        "goal-001"
+      ],
+      "id": "finding-001",
+      "kind": "correctness",
+      "observed": "The plan requires an exact package.json script named test:deliberation:km-integration and an appended 90eeb86 classification in the Family 13 transfer map, but the supplied task-scoped diff contains no package.json change and no plans/investigations transfer-map change. The checkpoint asserts completion without supplying either required implementation artifact.",
+      "policyRule": "catalog:required_implementation_missing:blocking",
+      "rationale": "The parent task stopped specifically because these deliverables were absent. A completion assertion cannot establish delivery when the supplied implementation material still omits both components, so goal-001 remains incomplete independently of any Test Gate outcome.",
+      "required": "Supply the exact root diagnostic script entry and the superseding 90eeb86 Family 13 transfer-map classification while preserving the deferred production delta; leave test execution and gate interpretation to Test Gate.",
+      "sources": [
+        {
+          "kind": "plan",
+          "reference": "plans/2026-08-20_quick-reef-7592_close-family-13-diagnostics-generation-and-promotion-gates.md"
+        },
+        {
+          "kind": "artifact",
+          "reference": "plans/checkpoints/quick-reef-7592.checkpoint.md"
+        },
+        {
+          "kind": "file",
+          "reference": "package.json"
+        },
+        {
+          "kind": "file",
+          "reference": "plans/investigations/bold-crag-0237_family13-current-deliberation-inventory-and-transfer-map.md"
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "UNMET",
+      "summary": "[acceptance-fix] Close Family 13 diagnostics generation and promotion gates: goal-001: Close Family 13 diagnostics gener"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "quick-reef-7592-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "finalized",
+  "taskId": "quick-reef-7592"
+}

@@ -386,6 +386,135 @@ describe("loadOpenClawPlugins", () => {
     clearPluginInteractiveHandlers();
   });
 
+  it("rolls back a plugin missing a declared expected hook", () => {
+    useNoBundledPlugins();
+    const plugin = writePlugin({
+      id: "missing-expected-hook",
+      filename: "missing-expected-hook.cjs",
+      body: `module.exports = {
+          id: "missing-expected-hook",
+          register(api) {
+            api.on("before_dispatch", () => ({ handled: false }));
+            api.registerCommand({
+              name: "partial-command",
+              description: "Must be rolled back",
+              handler: async () => ({ text: "unexpected" }),
+            });
+          },
+        };`,
+    });
+    updatePluginManifest(plugin, {
+      expectedHooks: ["inbound_claim", "before_dispatch"],
+    });
+    clearPluginCommands();
+
+    const registry = loadOpenClawPlugins({
+      cache: false,
+      workspaceDir: plugin.dir,
+      onlyPluginIds: [plugin.id],
+      config: {
+        plugins: {
+          load: { paths: [plugin.file] },
+          allow: [plugin.id],
+        },
+      },
+    });
+    const record = registry.plugins.find((entry) => entry.id === plugin.id);
+
+    expect(record).toMatchObject({
+      status: "error",
+      failurePhase: "register",
+      activated: false,
+    });
+    expect(record?.error).toContain("did not register expected hooks: inbound_claim");
+    expect(registry.typedHooks).toEqual([]);
+    expect(getPluginCommandSpecs()).toEqual([]);
+  });
+
+  it("fails closed when policy blocks a declared expected hook", () => {
+    useNoBundledPlugins();
+    const plugin = writePlugin({
+      id: "blocked-expected-hook",
+      filename: "blocked-expected-hook.cjs",
+      body: `module.exports = {
+          id: "blocked-expected-hook",
+          register(api) {
+            api.on("before_agent_run", () => undefined);
+            api.on("before_dispatch", () => ({ handled: false }));
+          },
+        };`,
+    });
+    updatePluginManifest(plugin, {
+      expectedHooks: ["before_agent_run", "before_dispatch"],
+    });
+
+    const registry = loadOpenClawPlugins({
+      cache: false,
+      workspaceDir: plugin.dir,
+      onlyPluginIds: [plugin.id],
+      config: {
+        plugins: {
+          load: { paths: [plugin.file] },
+          allow: [plugin.id],
+        },
+      },
+    });
+    const record = registry.plugins.find((entry) => entry.id === plugin.id);
+
+    expect(record).toMatchObject({
+      status: "error",
+      failurePhase: "register",
+      activated: false,
+    });
+    expect(record?.error).toContain("did not register expected hooks: before_agent_run");
+    expect(registry.typedHooks).toEqual([]);
+  });
+
+  it("loads plugins whose expected hooks are satisfied or undeclared", () => {
+    useNoBundledPlugins();
+    const expected = writePlugin({
+      id: "satisfied-expected-hooks",
+      filename: "satisfied-expected-hooks.cjs",
+      body: `module.exports = {
+          id: "satisfied-expected-hooks",
+          register(api) {
+            api.on("message_sending", () => undefined);
+            api.on("before_dispatch", () => ({ handled: false }));
+            api.on("message_received", () => undefined);
+            api.on("message_sending", () => undefined);
+          },
+        };`,
+    });
+    updatePluginManifest(expected, {
+      expectedHooks: ["before_dispatch", "message_sending"],
+    });
+    const undeclared = writePlugin({
+      id: "undeclared-expected-hooks",
+      filename: "undeclared-expected-hooks.cjs",
+      body: `module.exports = {
+          id: "undeclared-expected-hooks",
+          register() {},
+        };`,
+    });
+
+    const registry = loadOpenClawPlugins({
+      cache: false,
+      workspaceDir: expected.dir,
+      onlyPluginIds: [expected.id, undeclared.id],
+      config: {
+        plugins: {
+          load: { paths: [expected.file, undeclared.file] },
+          allow: [expected.id, undeclared.id],
+        },
+      },
+    });
+
+    expect(registry.plugins.map((entry) => ({ id: entry.id, status: entry.status }))).toEqual([
+      { id: expected.id, status: "loaded" },
+      { id: undeclared.id, status: "loaded" },
+    ]);
+  });
+
   it("restores the prior registry and leaves a failed activation uncached", () => {
     useNoBundledPlugins();
     const prior = writePlugin({

@@ -346,6 +346,7 @@ test("real producer reaches the isolated KM listener and canonical spool", async
     ) as Array<Record<string, unknown>>;
     assert.equal(records.length, 1, "spool: duplicate created another canonical record");
     const record = records[0];
+    assert.ok(record);
     assert.equal(record.sourceTarget, "v1:discord:default:1494265174389948538");
     assert.equal(record.state, "DEBOUNCING", "spool: unexpected post-intake ready state");
     assert.equal(record.duplicateCount, 1);

@@ -1,0 +1,21 @@
+{
+  "concurrentContext": [],
+  "evaluationTarget": {
+    "acceptanceDispatchAt": "2026-08-18T16:11:36+00:00",
+    "implementingStartedAt": "2026-08-18T15:51:35+00:00",
+    "taskFile": "plans/tasks/2026-08-18_restore-family4-global-inbound-claim-on-current-dispatch-lifecycle.md",
+    "taskId": "dark-vale-4182",
+    "title": "Restore Family 4 global inbound claim on current dispatch lifecycle"
+  },
+  "goals": [
+    {
+      "id": "goal-001",
+      "summary": "Restore Family 4 global inbound claim on current dispatch lifecycle"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "dark-vale-4182-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "taskId": "dark-vale-4182",
+  "tddRequired": true
+}

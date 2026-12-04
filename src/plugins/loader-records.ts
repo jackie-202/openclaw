@@ -174,6 +174,7 @@ export function recordPluginError(params: {
   const displayError = deprecatedApiHint ? `${deprecatedApiHint} (${errorText})` : errorText;
   params.logger.error(`${params.logPrefix}${displayError}`);
   params.record.status = "error";
+  params.record.activated = false;
   params.record.error = displayError;
   params.record.failedAt = new Date();
   params.record.failurePhase = params.phase;

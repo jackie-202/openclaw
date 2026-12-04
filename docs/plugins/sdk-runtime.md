@@ -885,6 +885,10 @@ snapshots; OpenClaw owns all persistence and lifecycle coordination.
     | `threadBindings` | Adjust idle-timeout/max-age for bound session threads. |
     | `runtimeContexts` | Register, read, and watch process-local per-channel/account/capability context. |
 
+    Channel plugins can expose account-scoped message history through `plugin-sdk/channel-history-runtime`. The producer calls `registerChannelHistoryRuntime(...)` with an exact channel and account, while keeping credentials and provider configuration inside its reader closure. Consumers call `readChannelHistory(...)` with only the exact channel/account identity and a bounded transport-neutral query (`target`, `limit`, and at most one of `before` or `after`). `limit` must be an integer from 1 through 100; target and cursor strings are limited to 512 characters.
+
+    Registrations are process-local and lifecycle-bound. Missing, malformed, disposed, aborted, or replaced readers fail as unavailable. Retained reader references also fail after lifecycle closure, including when closure happens while an awaited provider read is in progress.
+
     `api.runtime.channel.media` is the preferred surface for channel media downloads and storage:
 
     ```typescript

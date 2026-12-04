@@ -3,6 +3,7 @@ import type { ChannelConfigRuntimeSchema } from "../channels/plugins/types.confi
 import type { ConfigUiPresentation } from "../shared/config-ui-hints-types.js";
 import type { JsonSchemaObject } from "../shared/json-schema.types.js";
 import type { DoctorSessionRouteStateOwner } from "./doctor-session-route-state-owner-types.js";
+import type { PluginHookName } from "./hook-types.js";
 import type { PluginManifestCommandAlias } from "./manifest-command-aliases.js";
 import type { PluginKind } from "./plugin-kind.types.js";
 
@@ -331,6 +332,8 @@ export type PluginManifestCatalog = {
 export type PluginManifest = {
   id: string;
   configSchema: JsonSchemaObject;
+  /** Typed hooks that must register successfully during full plugin activation. */
+  expectedHooks?: PluginHookName[];
   /** Plugin ids that must also be installed for this plugin to have effect. */
   requiresPlugins?: string[];
   enabledByDefault?: boolean;

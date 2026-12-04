@@ -1,0 +1,74 @@
+{
+  "actor": "km-monitor:task-evidence",
+  "artifactProvenance": [
+    {
+      "path": "plans/checkpoints/dark-crag-4392.evidence.md",
+      "provenance": "evidence_repair:dark-crag-4392-acceptance-001-evidence-repair-001",
+      "size": 3107
+    }
+  ],
+  "artifacts": [
+    "plans/checkpoints/dark-crag-4392.evidence.md"
+  ],
+  "auditPath": "plans/checkpoints/acceptance-runs/dark-crag-4392-acceptance-001-evidence-repair-001/repair.json",
+  "commit": "1b08c54f1ca646c41965413d8cf2644cc4e5b922",
+  "escalationReason": "task_evidence_gap",
+  "finishedAt": "2026-08-18T17:56:53.503227+00:00",
+  "gaps": [
+    "command_lines_truncated"
+  ],
+  "mutationCheck": {
+    "changedPaths": [],
+    "clean": true
+  },
+  "pairs": [
+    {
+      "command": "node scripts/run-vitest.mjs extensions/deliberation/src/history-read.test.ts",
+      "outcome": "Test Files  1 passed (1)"
+    },
+    {
+      "command": "TASK_ID=cool-peak-5438 python3 \"/Users/michal/.config/opencode/skills/tdd/scripts/proof-capture.py\" red -- node scripts/run-vitest.mjs extensions/deliberation/src/plugin.test.ts",
+      "outcome": "[test] failed 1 Vitest shard in 7.73s"
+    },
+    {
+      "command": "TASK_ID=cool-peak-5438 python3 \"/Users/michal/.config/opencode/skills/tdd/scripts/proof-capture.py\" green -- node scripts/run-vitest.mjs extensions/deliberation/src/plugin.test.ts",
+      "outcome": "[test] failed 1 Vitest shard in 5.77s"
+    },
+    {
+      "command": "TASK_ID=cool-peak-5438 python3 \"/Users/michal/.config/opencode/skills/tdd/scripts/proof-capture.py\" green -- node scripts/run-vitest.mjs extensions/deliberation/src/plugin.test.ts",
+      "outcome": "[test] passed 1 Vitest shard in 8.21s"
+    },
+    {
+      "command": "node scripts/run-vitest.mjs extensions/deliberation/src/plugin.test.ts extensions/deliberation/src/history-read.test.ts src/infra/channel-history-runtime.test.ts extensions/discord/src/monitor/provide",
+      "outcome": "Test Files  1 passed (1)"
+    },
+    {
+      "command": "node scripts/run-vitest.mjs src/plugins/contracts/plugin-sdk-subpaths.test.ts src/plugins/sdk-alias.test.ts src/plugins/contracts/extension-package-project-boundaries.test.ts",
+      "outcome": "\u276f |contracts-plugin| src/plugins/contracts/extension-package-project-boundaries.test.ts (8 tests | 1 failed) 74ms"
+    },
+    {
+      "command": "node scripts/run-vitest.mjs extensions/deliberation/src/plugin.test.ts extensions/deliberation/src/history-read.test.ts src/infra/channel-history-runtime.test.ts extensions/discord/src/monitor/provide",
+      "outcome": "Test Files  1 passed (1)"
+    },
+    {
+      "command": "node scripts/run-vitest.mjs src/plugins/contracts/plugin-sdk-subpaths.test.ts src/plugins/sdk-alias.test.ts src/plugins/contracts/extension-package-project-boundaries.test.ts extensions/deliberation",
+      "outcome": "Test Files  2 passed (2)"
+    },
+    {
+      "command": "node scripts/run-vitest.mjs extensions/deliberation src/infra/channel-history-runtime.test.ts extensions/discord/src/monitor/provider.history.test.ts src/plugins/contracts/plugin-sdk-subpaths.test.ts ",
+      "outcome": "Test Files  2 passed (2)"
+    },
+    {
+      "command": "pnpm format src/infra/channel-history-runtime.ts src/infra/channel-history-runtime.test.ts extensions/discord/src/monitor/provider.history.test.ts extensions/deliberation/src/history-read.ts extension",
+      "outcome": "outcome_unavailable"
+    },
+    {
+      "command": "pnpm format src/infra/channel-history-runtime.ts src/infra/channel-history-runtime.test.ts docs/plugins/sdk-runtime.md && node scripts/run-vitest.mjs src/infra/channel-history-runtime.test.ts extensio",
+      "outcome": "outcome_unavailable"
+    }
+  ],
+  "repairRunId": "dark-crag-4392-acceptance-001-evidence-repair-001",
+  "sourceRunId": "dark-crag-4392-acceptance-001",
+  "startedAt": "2026-08-18T17:56:48.281537+00:00",
+  "status": "escalated"
+}

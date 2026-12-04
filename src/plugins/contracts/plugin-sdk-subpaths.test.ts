@@ -70,6 +70,7 @@ const PLUGIN_SDK_DIR = resolve(SRC_ROOT, "plugin-sdk");
 const sourceCache = new Map<string, string>();
 const repoTsFilesCache = new Map<string, string[]>();
 const representativeRuntimeSmokeSubpaths = [
+  "channel-history-runtime",
   "channel-runtime-context",
   "conversation-runtime",
 ] as const;
@@ -933,6 +934,17 @@ describe("plugin-sdk subpath exports", () => {
   });
 
   it("keeps channel runtime helpers on focused subpaths", () => {
+    expectSourceContract("channel-history-runtime", {
+      mentions: [
+        "CHANNEL_HISTORY_RUNTIME_CAPABILITY",
+        "ChannelHistoryMessage",
+        "ChannelHistoryQuery",
+        "ChannelHistoryReader",
+        "readChannelHistory",
+        "registerChannelHistoryRuntime",
+      ],
+      omits: ["DiscordHistoryMessage", "OpenClawConfig", "readMessagesDiscord", "token"],
+    });
     expectSourceOmits("channel-runtime-context", [
       "applyChannelMatchMeta",
       "createChannelDirectoryAdapter",

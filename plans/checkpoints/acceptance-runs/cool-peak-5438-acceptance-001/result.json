@@ -1,0 +1,38 @@
+{
+  "classification": "correctness_reject",
+  "findings": [
+    {
+      "claim": "A v2 history result truncated to the 32 KiB cap must report incomplete evidence.",
+      "crossCutting": false,
+      "effect": "blocking",
+      "findingType": "implemented_behavior_incorrect",
+      "goalIds": [
+        "goal-001"
+      ],
+      "id": "finding-001",
+      "kind": "correctness",
+      "observed": "The v2 handler removes oldest messages while the serialized message list exceeds 32 KiB, but that loop never sets complete to false; a response with fewer than 50 oversized messages can therefore be truncated while reporting complete: true.",
+      "policyRule": "catalog:implemented_behavior_incorrect:blocking",
+      "rationale": "This conflicts with the required v2 incomplete truncation semantics and can cause consumers to treat partial history as complete.",
+      "required": "Set complete to false whenever byte-bound enforcement removes one or more messages, and cover byte-only truncation where the 50-message cap has not already made the result incomplete.",
+      "sources": [
+        {
+          "kind": "file",
+          "reference": "extensions/deliberation/src/history-read.ts"
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "UNMET",
+      "summary": "Restore Deliberation history read through a supported host capability"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "cool-peak-5438-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "finalized",
+  "taskId": "cool-peak-5438"
+}

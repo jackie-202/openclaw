@@ -1,0 +1,21 @@
+{
+  "concurrentContext": [],
+  "evaluationTarget": {
+    "acceptanceDispatchAt": "2026-08-18T17:40:30+00:00",
+    "implementingStartedAt": "2026-08-18T16:34:30+00:00",
+    "taskFile": "plans/tasks/2026-08-18_restore-deliberation-history-read-through-supported-host-capability.md",
+    "taskId": "cool-peak-5438",
+    "title": "Restore Deliberation history read through a supported host capability"
+  },
+  "goals": [
+    {
+      "id": "goal-001",
+      "summary": "Restore Deliberation history read through a supported host capability"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "cool-peak-5438-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "taskId": "cool-peak-5438",
+  "tddRequired": true
+}

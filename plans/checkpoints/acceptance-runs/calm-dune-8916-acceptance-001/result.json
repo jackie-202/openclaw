@@ -1,0 +1,16 @@
+{
+  "classification": "ACCEPT",
+  "findings": [],
+  "goals": [
+    {
+      "id": "goal-001",
+      "status": "MET",
+      "summary": "Restore Deliberation expected hook activation enforcement"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "calm-dune-8916-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "status": "finalized",
+  "taskId": "calm-dune-8916"
+}

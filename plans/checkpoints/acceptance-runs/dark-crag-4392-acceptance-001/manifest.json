@@ -1,0 +1,21 @@
+{
+  "concurrentContext": [],
+  "evaluationTarget": {
+    "acceptanceDispatchAt": "2026-08-18T17:54:30+00:00",
+    "implementingStartedAt": "2026-08-18T17:49:09+00:00",
+    "taskFile": "plans/tasks/2026-08-18_followup-dark-crag-4392-restore-deliberation-history-read-through-a-supported-host-c.md",
+    "taskId": "dark-crag-4392",
+    "title": "[acceptance-fix] Restore Deliberation history read through a supported host capability: goal-001: Restore Deliberation h"
+  },
+  "goals": [
+    {
+      "id": "goal-001",
+      "summary": "[acceptance-fix] Restore Deliberation history read through a supported host capability: goal-001: Restore Deliberation h"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "dark-crag-4392-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "taskId": "dark-crag-4392",
+  "tddRequired": true
+}

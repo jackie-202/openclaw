@@ -39,7 +39,10 @@ export default definePluginEntry({
       );
     }
 
-    const readHistory = createHistoryReadHandler({ config, openclawConfig: api.config });
+    const readHistory = createHistoryReadHandler({
+      config,
+      channelRuntime: api.runtime.channel,
+    });
     api.registerGatewayMethod(
       HISTORY_READ_METHOD,
       async ({ params, respond }) => {

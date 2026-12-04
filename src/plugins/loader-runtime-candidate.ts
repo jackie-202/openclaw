@@ -532,6 +532,19 @@ export function loadRuntimePluginCandidate(params: {
       `${registrationPlan.mode}:register`,
       () => runPluginRegisterSyncInRegistry(register, api, registry, record.id),
     );
+    if (registrationPlan.runFullActivationOnlyRegistrations && manifestRecord.expectedHooks) {
+      const actualHooks = new Set(
+        registry.typedHooks
+          .filter((registration) => registration.pluginId === record.id)
+          .map((registration) => registration.hookName),
+      );
+      const missingHooks = manifestRecord.expectedHooks.filter(
+        (hookName) => !actualHooks.has(hookName),
+      );
+      if (missingHooks.length > 0) {
+        throw new Error(`plugin did not register expected hooks: ${missingHooks.join(", ")}`);
+      }
+    }
     // Dashboard entries stay inside the same registry snapshot as their RPC handlers.
     // Non-activating snapshots are private until cached activation; rollback restores both.
     if (registrationPlan.runRuntimeCapabilityPolicy) {

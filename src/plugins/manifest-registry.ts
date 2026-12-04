@@ -219,6 +219,7 @@ const PLUGIN_ORIGIN_RANK: Readonly<Record<PluginOrigin, number>> = {
 
 export type PluginManifestRecord = {
   id: string;
+  expectedHooks?: PluginManifest["expectedHooks"];
   name?: string;
   description?: string;
   catalog?: PluginManifestCatalog;
@@ -564,6 +565,7 @@ function buildRecord(params: {
   );
   return {
     id: pluginId,
+    ...(params.manifest.expectedHooks ? { expectedHooks: params.manifest.expectedHooks } : {}),
     doctorContract: params.manifest.doctorContract,
     sessionRouteStateOwners: params.manifest.sessionRouteStateOwners,
     name: normalizeOptionalString(params.manifest.name) ?? params.candidate.packageName,

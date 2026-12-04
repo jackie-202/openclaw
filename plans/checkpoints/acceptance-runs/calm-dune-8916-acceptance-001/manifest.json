@@ -1,0 +1,21 @@
+{
+  "concurrentContext": [],
+  "evaluationTarget": {
+    "acceptanceDispatchAt": "2026-08-18T19:10:31+00:00",
+    "implementingStartedAt": "2026-08-18T18:29:21+00:00",
+    "taskFile": "plans/tasks/2026-08-18_restore-deliberation-expected-hook-activation-enforcement.md",
+    "taskId": "calm-dune-8916",
+    "title": "Restore Deliberation expected hook activation enforcement"
+  },
+  "goals": [
+    {
+      "id": "goal-001",
+      "summary": "Restore Deliberation expected hook activation enforcement"
+    }
+  ],
+  "policyVersion": "acceptance-policy-v1",
+  "runId": "calm-dune-8916-acceptance-001",
+  "schemaVersion": "acceptance-run-v1",
+  "taskId": "calm-dune-8916",
+  "tddRequired": true
+}

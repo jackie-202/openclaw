@@ -56,22 +56,29 @@ beforeAll(globalBeforeAll0);
 describe("dispatchReplyFromConfig", () => {
   beforeEach(describe0BeforeEach0);
 
-  it("does not broadcast inbound claims without a core-owned plugin binding", async () => {
+  it("broadcasts inbound claims with typed media before normal dispatch", async () => {
     setNoAbort();
+    const order: string[] = [];
     hookMocks.runner.hasHooks.mockImplementation(
       ((hookName?: string) =>
         hookName === "inbound_claim" || hookName === "message_received") as () => boolean,
     );
-    hookMocks.runner.runInboundClaim.mockResolvedValue({ handled: true } as never);
+    hookMocks.runner.runInboundClaim.mockImplementation(async () => {
+      order.push("inbound_claim");
+      return { handled: true } as never;
+    });
+    hookMocks.runner.runMessageReceived.mockImplementation(async () => {
+      order.push("message_received");
+    });
     const cfg = emptyConfig;
     const dispatcher = createDispatcher();
     const ctx = buildTestCtx({
-      Provider: "telegram",
-      Surface: "telegram",
-      OriginatingChannel: "telegram",
-      OriginatingTo: "telegram:-10099",
-      To: "telegram:-10099",
-      AccountId: "default",
+      Provider: "discord",
+      Surface: "discord",
+      OriginatingChannel: "discord",
+      OriginatingTo: "channel:source",
+      To: "channel:source",
+      AccountId: "acct",
       SenderId: "user-9",
       SenderUsername: "ada",
       MessageThreadId: 77,
@@ -80,45 +87,134 @@ describe("dispatchReplyFromConfig", () => {
       CommandBody: "who are you",
       RawBody: "who are you",
       Body: "who are you",
-      MessageSid: "msg-claim-1",
+      MessageSid: "claim-1",
       SessionKey: "agent:main:hook-test",
+      InboundEventKind: "user_request",
+      media: [{ path: "/tmp/audio.ogg", contentType: "audio/ogg", kind: "audio" }],
     });
-    const replyResolver = vi.fn(async () => ({ text: "core reply" }) satisfies ReplyPayload);
+    const replyResolver = vi.fn(async () => ({ text: "must not run" }) satisfies ReplyPayload);
 
     const result = await dispatchReplyFromConfig({ ctx, cfg, dispatcher, replyResolver });
 
-    expect(result).toEqual({ queuedFinal: true, counts: { tool: 0, block: 0, final: 0 } });
-    expect(hookMocks.runner.runInboundClaim).not.toHaveBeenCalled();
-    const [event, hookContext] = firstMockCall(
-      hookMocks.runner.runMessageReceived,
-      "message received hook",
-    ) as
-      | [
-          { content?: unknown; from?: unknown; metadata?: Record<string, unknown> },
-          { accountId?: unknown; channelId?: unknown; conversationId?: unknown },
-        ]
-      | [];
-    expect(event?.from).toBe(ctx.From);
-    expect(event?.content).toBe("who are you");
-    expect(event?.metadata?.messageId).toBe("msg-claim-1");
-    expect(event?.metadata?.originatingChannel).toBe("telegram");
-    expect(event?.metadata?.originatingTo).toBe("telegram:-10099");
-    expect(event?.metadata?.senderId).toBe("user-9");
-    expect(event?.metadata?.senderUsername).toBe("ada");
-    expect(event?.metadata?.threadId).toBe(77);
-    expect(hookContext?.channelId).toBe("telegram");
-    expect(hookContext?.accountId).toBe("default");
-    expect(hookContext?.conversationId).toBe("telegram:-10099");
-    const internalHookEvent = (
-      internalHookMocks.triggerInternalHook.mock.calls as unknown as Array<
-        [{ action?: unknown; sessionKey?: unknown; type?: unknown }]
-      >
-    )[0]?.[0];
-    expect(internalHookEvent?.type).toBe("message");
-    expect(internalHookEvent?.action).toBe("received");
-    expect(internalHookEvent?.sessionKey).toBe("agent:main:hook-test");
-    expect(replyResolver).toHaveBeenCalledTimes(1);
-    expect(firstFinalReplyPayload(dispatcher)?.text).toBe("core reply");
+    const [claimEvent, claimContext] = firstMockCall(
+      hookMocks.runner.runInboundClaim,
+      "global inbound claim",
+    ) as [
+      {
+        eventKind?: string;
+        eventType?: string;
+        media?: Array<{ contentType?: string; kind?: string }>;
+      },
+      { accountId?: string; channelId?: string; conversationId?: string },
+    ];
+    expect(claimEvent.media).toEqual([
+      expect.objectContaining({ contentType: "audio/ogg", kind: "audio" }),
+    ]);
+    expect(claimEvent.eventKind).toBe("user_request");
+    expect(claimEvent.eventType).toBe("message");
+    expect(claimContext).toEqual(
+      expect.objectContaining({
+        accountId: "acct",
+        channelId: "discord",
+        conversationId: "source",
+      }),
+    );
+    expect(order).toEqual(["inbound_claim", "message_received"]);
+    expect(hookMocks.runner.runInboundClaim).toHaveBeenCalledOnce();
+    expect(hookMocks.runner.runMessageReceived).toHaveBeenCalledOnce();
+    expect(internalHookMocks.triggerInternalHook).toHaveBeenCalledOnce();
+    expect(replyResolver).not.toHaveBeenCalled();
+    expect(dispatcher.sendFinalReply).not.toHaveBeenCalled();
+    expect(replyRunRegistry.isActive("agent:main:hook-test")).toBe(false);
+    expect(result.queuedFinal).toBe(false);
+  });
+
+  it("keeps failed global intake silent through before_dispatch", async () => {
+    setNoAbort();
+    const order: string[] = [];
+    hookMocks.runner.hasHooks.mockImplementation(
+      ((hookName?: string) =>
+        hookName === "inbound_claim" ||
+        hookName === "message_received" ||
+        hookName === "before_dispatch") as () => boolean,
+    );
+    hookMocks.runner.runInboundClaim.mockImplementation(async () => {
+      order.push("inbound_claim");
+      return undefined;
+    });
+    hookMocks.runner.runMessageReceived.mockImplementation(async () => {
+      order.push("message_received");
+    });
+    hookMocks.runner.runBeforeDispatch.mockImplementation(async () => {
+      order.push("before_dispatch");
+      return { handled: true };
+    });
+    const dispatcher = createDispatcher();
+    const replyResolver = vi.fn(async () => ({ text: "must not run" }) satisfies ReplyPayload);
+
+    const result = await dispatchReplyFromConfig({
+      ctx: buildTestCtx({
+        Provider: "discord",
+        Surface: "discord",
+        To: "channel:deliberation-source",
+        AccountId: "acct",
+        MessageSid: "claim-failed-intake",
+        SessionKey: "agent:main:failed-intake",
+        Body: "deliberate",
+      }),
+      cfg: emptyConfig,
+      dispatcher,
+      replyResolver,
+    });
+
+    expect(order).toEqual(["inbound_claim", "message_received", "before_dispatch"]);
+    expect(hookMocks.runner.runInboundClaim).toHaveBeenCalledOnce();
+    expect(hookMocks.runner.runBeforeDispatch).toHaveBeenCalledOnce();
+    expect(replyResolver).not.toHaveBeenCalled();
+    expect(dispatcher.sendFinalReply).not.toHaveBeenCalled();
+    expect(result.queuedFinal).toBe(false);
+  });
+
+  it("passes unrelated routes through after one global claim attempt", async () => {
+    setNoAbort();
+    const order: string[] = [];
+    hookMocks.runner.hasHooks.mockImplementation(
+      ((hookName?: string) =>
+        hookName === "inbound_claim" || hookName === "message_received") as () => boolean,
+    );
+    hookMocks.runner.runInboundClaim.mockImplementation(async () => {
+      order.push("inbound_claim");
+      return undefined;
+    });
+    hookMocks.runner.runMessageReceived.mockImplementation(async () => {
+      order.push("message_received");
+    });
+    const dispatcher = createDispatcher();
+    const replyResolver = vi.fn(async () => {
+      order.push("resolver");
+      return { text: "normal reply" } satisfies ReplyPayload;
+    });
+
+    const result = await dispatchReplyFromConfig({
+      ctx: buildTestCtx({
+        Provider: "telegram",
+        Surface: "telegram",
+        To: "telegram:unrelated",
+        MessageSid: "claim-unrelated",
+        SessionKey: "agent:main:unrelated",
+        Body: "hello",
+      }),
+      cfg: emptyConfig,
+      dispatcher,
+      replyResolver,
+    });
+
+    expect(order).toEqual(["inbound_claim", "message_received", "resolver"]);
+    expect(hookMocks.runner.runInboundClaim).toHaveBeenCalledOnce();
+    expect(hookMocks.runner.runMessageReceived).toHaveBeenCalledOnce();
+    expect(replyResolver).toHaveBeenCalledOnce();
+    expect(firstFinalReplyPayload(dispatcher)?.text).toBe("normal reply");
+    expect(result.queuedFinal).toBe(true);
   });
 
   it("emits internal message:received hook when a session key is available", async () => {
@@ -1086,6 +1182,78 @@ describe("dispatchReplyFromConfig", () => {
     externalLifecycleRequest.emitDestroy();
   });
 
+  it("holds session lifecycle mutation until an interrupted global claim exits", async () => {
+    setNoAbort();
+    hookMocks.runner.hasHooks.mockImplementation(
+      ((hookName?: string) => hookName === "inbound_claim") as () => boolean,
+    );
+    let resolveClaim: ((result: { handled: true } | undefined) => void) | undefined;
+    hookMocks.runner.runInboundClaim.mockImplementationOnce(
+      async () =>
+        (await new Promise<{ handled: true } | undefined>((resolve) => {
+          resolveClaim = resolve;
+        })) as never,
+    );
+    const sessionKey = "agent:main:discord:channel:global-lifecycle-race";
+    const sessionId = "global-lifecycle-session";
+    sessionStoreMocks.currentEntry = { sessionId, updatedAt: Date.now() };
+    const dispatcher = createDispatcher();
+    const externalLifecycleRequest = new AsyncResource("external-global-lifecycle-request");
+    const replyResolver = vi.fn(async () => ({ text: "must not run" }) satisfies ReplyPayload);
+    const dispatch = dispatchReplyFromConfig({
+      ctx: buildTestCtx({
+        Provider: "discord",
+        Surface: "discord",
+        To: "channel:global-lifecycle-race",
+        AccountId: "default",
+        SessionKey: sessionKey,
+        Body: "hold this global claim",
+      }),
+      cfg: emptyConfig,
+      dispatcher,
+      replyResolver,
+    });
+    await vi.waitFor(() => {
+      expect(hookMocks.runner.runInboundClaim).toHaveBeenCalledOnce();
+    });
+    expect(isSessionWorkAdmissionActive("/tmp/mock-sessions.json", [sessionKey, sessionId])).toBe(
+      true,
+    );
+
+    let mutationRan = false;
+    const mutation = externalLifecycleRequest.runInAsyncScope(
+      async () =>
+        await runExclusiveSessionLifecycleMutation({
+          scope: "/tmp/mock-sessions.json",
+          identities: [sessionKey, sessionId],
+          prepare: async () => {
+            await interruptSessionWorkAdmissions({
+              scope: "/tmp/mock-sessions.json",
+              identities: [sessionKey, sessionId],
+            });
+          },
+          run: async () => {
+            mutationRan = true;
+          },
+        }),
+    );
+    await vi.waitFor(() => {
+      expect(replyRunRegistry.get(sessionKey)?.abortSignal.aborted).toBe(true);
+    });
+    expect(mutationRan).toBe(false);
+
+    resolveClaim?.({ handled: true });
+    const result = await dispatch;
+    await mutation;
+
+    expect(mutationRan).toBe(true);
+    expect(result.queuedFinal).toBe(false);
+    expect(hookMocks.runner.runMessageReceived).not.toHaveBeenCalled();
+    expect(dispatcher.sendFinalReply).not.toHaveBeenCalled();
+    expect(replyResolver).not.toHaveBeenCalled();
+    externalLifecycleRequest.emitDestroy();
+  });
+
   it("holds an owned lifecycle lease until abort-insensitive resolver work settles", async () => {
     setNoAbort();
     const sessionKey = "agent:main:discord:channel:owned-resolver-race";
@@ -1565,6 +1733,71 @@ describe("dispatchReplyFromConfig", () => {
     expect(replyResolver).not.toHaveBeenCalled();
   });
 
+  it("memoizes remote media staging for global claim visibility and normal passthrough", async () => {
+    setNoAbort();
+    const order: string[] = [];
+    const rawPath = "/Users/demo/Library/Messages/Attachments/ab/cd/global.jpg";
+    const stagedPath =
+      "/tmp/openclaw-proof/.openclaw/media/remote-cache/agent-main-imessage/global.jpg";
+    stageSandboxMediaMocks.stageSandboxMedia.mockImplementationOnce(async (paramsUnknown) => {
+      order.push("stage");
+      const params = paramsUnknown as { ctx: MsgContext; sessionCtx: MsgContext };
+      params.ctx.media = [
+        { path: stagedPath, url: stagedPath, contentType: "image/jpeg", kind: "image" },
+      ];
+      params.sessionCtx.media = params.ctx.media;
+      return { staged: new Map([[rawPath, stagedPath]]) };
+    });
+    hookMocks.runner.hasHooks.mockImplementation(
+      ((hookName?: string) => hookName === "inbound_claim") as () => boolean,
+    );
+    hookMocks.runner.runInboundClaim.mockImplementationOnce((async (event: unknown) => {
+      order.push("claim");
+      const claimEvent = event as {
+        media?: Array<Record<string, unknown>>;
+        metadata?: Record<string, unknown>;
+      };
+      expect(claimEvent.media).toEqual([
+        expect.objectContaining({
+          path: stagedPath,
+          contentType: "image/jpeg",
+          kind: "image",
+        }),
+      ]);
+      expect(claimEvent.metadata?.mediaPath).toBe(stagedPath);
+      expect(claimEvent).not.toHaveProperty("mediaStagingPending");
+      expect(claimEvent.metadata).not.toHaveProperty("mediaStagingPending");
+      return undefined;
+    }) as never);
+    const ctx = buildTestCtx({
+      Provider: "imessage",
+      Surface: "imessage",
+      OriginatingChannel: "imessage",
+      To: "imessage:chat:global",
+      AccountId: "default",
+      MessageSid: "msg-global-imessage-media",
+      SessionKey: "agent:main:imessage:direct:user",
+      Body: "what is this?",
+      media: [{ path: rawPath, url: rawPath, contentType: "image/jpeg", kind: "image" }],
+      MediaRemoteHost: "user@gateway-host",
+    });
+    const dispatcher = createDispatcher();
+    const replyResolver = vi.fn(async (receivedCtx: MsgContext) => {
+      order.push("resolver");
+      expect(receivedCtx.media).toEqual([
+        expect.objectContaining({ path: rawPath, contentType: "image/jpeg", kind: "image" }),
+      ]);
+      return { text: "agent reply" } satisfies ReplyPayload;
+    });
+
+    await dispatchReplyFromConfig({ ctx, cfg: emptyConfig, dispatcher, replyResolver });
+
+    expect(order).toEqual(["stage", "claim", "resolver"]);
+    expect(stageSandboxMediaMocks.stageSandboxMedia).toHaveBeenCalledOnce();
+    expect(hookMocks.runner.runInboundClaim).toHaveBeenCalledOnce();
+    expect(replyResolver).toHaveBeenCalledOnce();
+  });
+
   it("leaves ordinary non-plugin remote iMessage media for get-reply staging", async () => {
     setNoAbort();
     hookMocks.runner.hasHooks.mockImplementation(
@@ -1980,7 +2213,7 @@ describe("dispatchReplyFromConfig", () => {
     expect(result).toEqual({ queuedFinal: true, counts: { tool: 0, block: 0, final: 0 } });
     expect(sessionBindingMocks.touch).toHaveBeenCalledWith("binding-command-escape-1");
     expect(hookMocks.runner.runInboundClaimForPluginOutcome).not.toHaveBeenCalled();
-    expect(hookMocks.runner.runInboundClaim).not.toHaveBeenCalled();
+    expect(hookMocks.runner.runInboundClaim).toHaveBeenCalledOnce();
     expect(replyResolver).toHaveBeenCalledTimes(1);
     expect(firstFinalReplyPayload(dispatcher)?.text).toBe("detached");
   });

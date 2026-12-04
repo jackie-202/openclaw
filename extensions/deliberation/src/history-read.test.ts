@@ -1,4 +1,5 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/discord";
+import type { ChannelHistoryReader } from "openclaw/plugin-sdk/channel-history-runtime";
+import { createPluginRuntimeMock } from "openclaw/plugin-sdk/channel-test-helpers";
 import { describe, expect, it, vi } from "vitest";
 import { parseDeliberationConfig } from "./config.js";
 import { createHistoryReadHandler } from "./history-read.js";
@@ -27,6 +28,17 @@ const request = {
   limit: 20,
 };
 
+function createHandler(read: ChannelHistoryReader, accountId = "acct-b") {
+  const channelRuntime = createPluginRuntimeMock().channel;
+  channelRuntime.runtimeContexts.register({
+    channelId: "discord",
+    accountId,
+    capability: "history.read",
+    context: { read },
+  });
+  return createHistoryReadHandler({ config, channelRuntime });
+}
+
 describe("Deliberation history read", () => {
   it("reads the exact account and channel and normalizes chronological history", async () => {
     const readMessages = vi.fn(async () => [
@@ -38,19 +50,15 @@ describe("Deliberation history read", () => {
         author: { id: "b", bot: true },
       },
     ]);
-    const handler = createHistoryReadHandler({
-      config,
-      openclawConfig: {} as OpenClawConfig,
-      readMessages,
-    });
+    const handler = createHandler(readMessages);
 
     const result = await handler(request);
 
-    expect(readMessages).toHaveBeenCalledWith(
-      "channel-1",
-      { limit: 20, before: "pending-1" },
-      { cfg: {}, accountId: "acct-b" },
-    );
+    expect(readMessages).toHaveBeenCalledWith({
+      target: "channel-1",
+      limit: 20,
+      before: "pending-1",
+    });
     expect(result.provenance).toEqual({
       provider: "discord",
       account: "acct-b",
@@ -73,31 +81,29 @@ describe("Deliberation history read", () => {
         author: { id: "u" },
       })),
     );
-    const result = await createHistoryReadHandler({
-      config,
-      openclawConfig: {} as OpenClawConfig,
-      readMessages,
-    })(request);
+    const result = await createHandler(readMessages)(request);
     expect(result.messages).toHaveLength(Math.min(count, 20));
   });
 
   it("keeps a second channel under one account exact", async () => {
     const readMessages = vi.fn(async () => []);
-    await createHistoryReadHandler({
-      config,
-      openclawConfig: {} as OpenClawConfig,
+    await createHandler(
       readMessages,
-    })({ ...request, sourceTarget: "v1:discord:acct-a:channel-2" });
-    expect(readMessages).toHaveBeenCalledWith(
-      "channel-2",
-      { limit: 20, before: "pending-1" },
-      { cfg: {}, accountId: "acct-a" },
-    );
+      "acct-a",
+    )({
+      ...request,
+      sourceTarget: "v1:discord:acct-a:channel-2",
+    });
+    expect(readMessages).toHaveBeenCalledWith({
+      target: "channel-2",
+      limit: 20,
+      before: "pending-1",
+    });
   });
 
   it("rejects unconfigured identity and closed-schema drift without provider access", async () => {
     const readMessages = vi.fn(async () => []);
-    const handler = createHistoryReadHandler({ config, openclawConfig: {}, readMessages });
+    const handler = createHandler(readMessages);
     await expect(
       handler({ ...request, sourceTarget: "v1:discord:acct-c:channel-1" }),
     ).rejects.toThrow("not a configured Deliberation source");
@@ -122,8 +128,14 @@ describe("Deliberation history read", () => {
         timestamp: "2026-08-07T12:00:01Z",
         author: { id: "u" },
       },
+      {
+        id: "100",
+        content: "at cutoff",
+        timestamp: "2026-08-07T12:00:00Z",
+        author: { id: "u" },
+      },
     ];
-    const readMessages = vi.fn(async (_channel, query) => {
+    const readMessages = vi.fn(async (query) => {
       reads.push(query);
       const page = available
         .filter((message) => !query.after || BigInt(message.id) > BigInt(query.after))
@@ -143,7 +155,7 @@ describe("Deliberation history read", () => {
       return page;
     });
 
-    const result = await createHistoryReadHandler({ config, openclawConfig: {}, readMessages })({
+    const result = await createHandler(readMessages)({
       schemaVersion: 2,
       sourceTarget: "v1:discord:acct-b:channel-1",
       after: "100",
@@ -151,13 +163,17 @@ describe("Deliberation history read", () => {
 
     expect(result.watermarkProviderEventId).toBe("105");
     expect(result.messages.map((message) => message.providerEventId)).toEqual(["101", "105"]);
-    expect(reads[1]).toEqual({ limit: 50, after: "100", before: "106" });
+    expect(reads[1]).toEqual({
+      target: "channel-1",
+      limit: 50,
+      before: "106",
+    });
     expect(result.complete).toBe(true);
   });
 
   it("returns complete empty evidence when the read-start watermark is not newer", async () => {
     const readMessages = vi.fn(async () => []);
-    const result = await createHistoryReadHandler({ config, openclawConfig: {}, readMessages })({
+    const result = await createHandler(readMessages)({
       schemaVersion: 2,
       sourceTarget: "v1:discord:acct-b:channel-1",
       after: "100",
@@ -179,18 +195,46 @@ describe("Deliberation history read", () => {
       timestamp: `2026-08-07T12:00:${String(index % 60).padStart(2, "0")}Z`,
       author: { id: "u" },
     }));
-    const readMessages = vi.fn(async (_channel, query) => {
-      if (query.limit === 1) return [messages[0]];
+    const readMessages = vi.fn(async (query) => {
+      if (query.limit === 1) {
+        return [messages[0]!];
+      }
       return messages
         .filter((item) => BigInt(item.id) < BigInt(query.before ?? "999"))
         .slice(0, query.limit);
     });
-    const result = await createHistoryReadHandler({ config, openclawConfig: {}, readMessages })({
+    const result = await createHandler(readMessages)({
       schemaVersion: 2,
       sourceTarget: "v1:discord:acct-b:channel-1",
       after: "100",
     });
     expect(result.messages).toHaveLength(50);
     expect(result.complete).toBe(false);
+  });
+
+  it("trims byte-only incomplete evidence to the artifact byte bound", async () => {
+    const messages = Array.from({ length: 49 }, (_, index) => ({
+      id: String(149 - index),
+      content: "x".repeat(1000),
+      timestamp: `2026-08-07T12:00:${String(index % 60).padStart(2, "0")}Z`,
+      author: { id: "u" },
+    }));
+    const readMessages = vi.fn(async (query) =>
+      query.limit === 1
+        ? [messages[0]!]
+        : messages.filter((item) => BigInt(item.id) < BigInt(query.before ?? "999")),
+    );
+
+    const result = await createHandler(readMessages)({
+      schemaVersion: 2,
+      sourceTarget: "v1:discord:acct-b:channel-1",
+      after: "100",
+    });
+
+    expect(result.messages.length).toBeLessThan(49);
+    expect(result.complete).toBe(false);
+    expect(Buffer.byteLength(JSON.stringify(result.messages), "utf8")).toBeLessThanOrEqual(
+      32 * 1024,
+    );
   });
 });

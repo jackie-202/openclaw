@@ -499,6 +499,10 @@
       "types": "./dist/plugin-sdk/approval-handler-runtime.d.ts",
       "default": "./dist/plugin-sdk/approval-handler-runtime.js"
     },
+    "./plugin-sdk/channel-history-runtime": {
+      "types": "./dist/plugin-sdk/channel-history-runtime.d.ts",
+      "default": "./dist/plugin-sdk/channel-history-runtime.js"
+    },
     "./plugin-sdk/channel-runtime-context": {
       "types": "./dist/plugin-sdk/channel-runtime-context.d.ts",
       "default": "./dist/plugin-sdk/channel-runtime-context.js"
@@ -1776,6 +1780,7 @@
     "test:contracts:plugins": "node scripts/run-vitest.mjs run --config test/vitest/vitest.contracts-plugin.config.ts --maxWorkers=1",
     "test:coverage": "node scripts/run-vitest.mjs run --config test/vitest/vitest.unit.config.ts --coverage",
     "test:coverage:changed": "node scripts/run-vitest.mjs run --config test/vitest/vitest.unit.config.ts --coverage --changed origin/main",
+    "test:deliberation:km-integration": "node --import tsx --test extensions/deliberation/scripts/km-listener.cross-repo.ts",
     "test:docker:agent-bundle-mcp-tools": "bash scripts/e2e/agent-bundle-mcp-tools-docker.sh",
     "test:docker:agents-delete-shared-workspace": "bash scripts/e2e/agents-delete-shared-workspace-docker.sh",
     "test:docker:all": "node scripts/test-docker-all.mjs",
